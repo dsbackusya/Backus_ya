@@ -1,8 +1,10 @@
 /* Recordatorio del conteo de licores y vinos.
-   Los martes de 8:00 a 18:00 (hora de Lima) muestra en la barra superior un temporizador siempre visible:
-     · espera  : cuenta hacia atrás hasta el próximo aviso (cada 2 horas)
-     · toca    : llegó la hora y falta contar; cuenta hacia arriba y abre una ventana con sonido
-     · hecho   : ya hay conteo de hoy en la sede (tabla conteos, pantalla Conteo); no avisa más
+   El temporizador de la barra superior se ve siempre (con sesión iniciada):
+     · proximo : fuera del horario, cuenta hacia atrás hasta el martes a las 8:00 (hora de Lima)
+     · espera  : martes 8:00 a 18:00, cuenta hacia atrás hasta el próximo aviso (cada 2 horas)
+     · toca    : martes 8:00 a 18:00, llegó la hora y falta contar; cuenta hacia arriba
+     · hecho   : ya hay conteo de hoy en la sede (tabla conteos, pantalla Conteo)
+   La alarma (ventana con sonido) solo suena los martes de 8:00 a 18:00 y se detiene cuando ya hay conteo.
    Solo funciona con la app abierta. El navegador guarda la hora del próximo aviso y si ya se contó. */
 (function(){
   var DIA=2, HORA_INI=8, HORA_FIN=18, CADA_MS=2*60*60*1000, LLAVE='tada_rec_conteo';
@@ -12,7 +14,7 @@
   function ahora(){ return window.REC_TEST_NOW ? new Date(window.REC_TEST_NOW) : new Date(); }
   function lima(){
     var p={}, d=ahora();
-    new Intl.DateTimeFormat('en-US',{timeZone:'America/Lima',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'})
+    new Intl.DateTimeFormat('en-US',{timeZone:'America/Lima',weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
       .formatToParts(d).forEach(function(x){ p[x.type]=x.value; });
     var dias={Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6};
     return { dia:dias[p.weekday], hora:parseInt(p.hour,10), fecha:p.year+'-'+p.month+'-'+p.day };
@@ -20,6 +22,7 @@
   function inicioMs(fecha){ return new Date(fecha+'T0'+HORA_INI+':00:00-05:00').getTime(); }   // Perú no cambia de hora
   function leer(){ try{ return JSON.parse(localStorage.getItem(LLAVE)||'{}')||{}; }catch(e){ return {}; } }
   function guardar(o){ try{ localStorage.setItem(LLAVE,JSON.stringify(o)); }catch(e){} }
+  function hmsd(s){ s=Math.max(0,Math.floor(s)); var d=Math.floor(s/86400), r=s%86400, h=Math.floor(r/3600), m=Math.floor(r%3600/60), x=r%60; function p(n){ return (n<10?'0':'')+n; } return (d?d+'d ':'')+p(h)+':'+p(m)+':'+p(x); }
   function hms(s){ s=Math.max(0,Math.floor(s)); var h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; function p(n){ return (n<10?'0':'')+n; } return (h?p(h)+':':'')+p(m)+':'+p(x); }
 
   function sonar(){
@@ -84,9 +87,16 @@
 
   function pintar(){
     if(typeof S==='undefined'||!S||!S.token){ html(null); return; }
-    var l=lima();
-    if(l.dia!==DIA||l.hora<HORA_INI||l.hora>=HORA_FIN){ html(null); return; }
-    var e=leer(), t=ahora().getTime(), st=estado(l,e,t);
+    var l=lima(), e=leer(), t=ahora().getTime();
+    if(l.dia!==DIA||l.hora<HORA_INI||l.hora>=HORA_FIN){
+      if(l.dia===DIA&&e.fecha===l.fecha&&e.hecho){ html('<div class="rec-p rec-ok"><i class="ti ti-check" aria-hidden="true"></i><span class="rec-lbl">Conteo de licores y vinos hecho'+(e.n?' · '+e.n+' líneas':'')+'</span></div>'); return; }
+      var dias=(DIA-l.dia+7)%7, ini=inicioMs(l.fecha);
+      if(dias===0&&t>=ini) dias=7;
+      html('<div class="rec-p rec-prox"><i class="ti ti-clock" aria-hidden="true"></i><span class="rec-lbl">Próximo conteo de licores y vinos · martes 8:00 · en</span><b id="rec-t" class="rec-t"></b><button type="button" class="rec-b rec-b1" onclick="recContarAhora()">Contar<span class="rec-lbl"> ahora</span></button></div>');
+      mostrarTiempo(hmsd((ini+dias*86400000-t)/1000));
+      return;
+    }
+    var st=estado(l,e,t);
     if(st==='hecho'){
       html('<div class="rec-p rec-ok"><i class="ti ti-check" aria-hidden="true"></i><span class="rec-lbl">Conteo de licores y vinos hecho'+(e.n?' · '+e.n+' líneas':'')+'</span></div>');
       return;
