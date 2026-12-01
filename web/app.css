@@ -5048,3 +5048,29 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 @media (prefers-reduced-motion:reduce){.rep-bx,.rep-sp{animation:none}}
 .rep-pr{display:inline-grid;place-items:center;width:18px;height:18px;margin-right:7px;border-radius:5px;font:700 10.5px 'Inter',sans-serif;font-style:normal;vertical-align:1px}
 .rep-pr.A{background:rgba(123,97,239,.28);color:#D7CFFF}.rep-pr.B{background:rgba(242,176,75,.2);color:#F2B04B}.rep-pr.C{background:rgba(255,255,255,.08);color:var(--text3)}
+
+/* ── Temporizador del conteo de licores y vinos (barra superior, solo martes 8:00 a 18:00) ── */
+.rec-chip{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:40;max-width:calc(100vw - 24px)}
+.rec-chip[hidden]{display:none}
+.rec-p{display:flex;align-items:center;gap:9px;padding:5px 6px 5px 11px;border-radius:999px;border:1px solid;font-size:12px;white-space:nowrap}
+.rec-p i{font-size:16px;flex:none}
+.rec-t{font:500 14px/1 'DM Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;color:#fff;min-width:46px}
+.rec-esp{background:#1d1a33;border-color:#4a3f9e;color:#c9c2f3}.rec-esp i{color:#B5A5FA}
+.rec-toca{background:#33270f;border-color:#a8741f;color:#f5d596}.rec-toca i{color:#F0B955}
+.rec-ok{background:#10261c;border-color:#2d7a54;color:#aee8c8;padding:6px 12px}.rec-ok i{color:#6FD6A0}
+.rec-b{height:30px;min-width:44px;padding:0 12px;border-radius:999px;font:500 12px Inter,sans-serif;cursor:pointer;border:1px solid transparent}
+.rec-esp .rec-b1{background:#7B61EF;color:#fff}
+.rec-toca .rec-b1{background:#F0B955;color:#3a2606}
+.rec-toca .rec-b2{background:transparent;border-color:#a8741f;color:#f5d596}
+.rec-b:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (max-width:900px){ .rec-chip{left:auto;right:10px;top:62px;transform:none} }
+@media (max-width:640px){
+  .rec-lbl{display:none}
+  .rec-p>i{display:none}
+  .rec-esp .rec-b1 .rec-lbl{display:none}
+  .rec-p{gap:8px;padding:3px 3px 3px 10px}
+  .rec-ok>i{display:inline}
+  .rec-ok{padding:6px 10px}.rec-ok .rec-lbl{display:inline}
+  .rec-toca .rec-b2{display:none}
+  .rec-b{height:36px;min-width:44px}
+}
