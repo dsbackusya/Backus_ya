@@ -5050,7 +5050,7 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .rep-pr.A{background:rgba(123,97,239,.28);color:#D7CFFF}.rep-pr.B{background:rgba(242,176,75,.2);color:#F2B04B}.rep-pr.C{background:rgba(255,255,255,.08);color:var(--text3)}
 
 /* ── Temporizador del conteo de licores y vinos (barra superior, solo martes 8:00 a 18:00) ── */
-.rec-chip{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:40;max-width:calc(100vw - 24px)}
+.rec-chip{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:60;max-width:calc(100vw - 24px)}
 .rec-chip[hidden]{display:none}
 .rec-p{display:flex;align-items:center;gap:9px;padding:5px 6px 5px 11px;border-radius:999px;border:1px solid;font-size:12px;white-space:nowrap}
 .rec-p i{font-size:16px;flex:none}
