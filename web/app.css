@@ -5199,3 +5199,4 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .act-vivo{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#6FD6A0;margin-left:6px;font-weight:400}
 .act-vivo::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .act-vivo.off{color:#F0B955}
+.act-fsel{width:auto;min-width:170px;max-width:220px;height:38px;padding:0 10px}

@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -98,7 +98,7 @@ function _actEvaluar(row){
     if(!c.sku){ sin++; return; }
     var s=ACT.stk[c.sku]; c.cat=s?s.cat:''; c.desc=s?s.desc:''; c.enStock=!!s;
     if(!s){ sin++; c.noStock=true; return; }   // el SKU del Maestro no existe en el stock de la sede (ej. «CAJA»): se revisa a mano
-    c.units=s?Math.max(0,s.stock):0; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.need=_actNeed(c.cat); c.ok=c.packs>=c.need&&c.units>=(c.factor||1);
+    c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.need=_actNeed(c.cat); c.ok=c.packs>=c.need&&c.units>=(c.factor||1);
     if(!c.ok) falta.push(c);
   });
   var ok=!falta.length, on=row.on===true, accion;
@@ -119,7 +119,7 @@ function loadActivacion(){
     if(!res.st||!res.st.ok){ errBox('activacion-root',(res.st&&res.st.error)||'No se pudo leer el stock','activacion'); return; }
     if(!res.bb||!res.bb.ok){ errBox('activacion-root',(res.bb&&res.bb.error)||'No se pudo leer el Maestro de Bees','activacion'); return; }
     ACT.stk={}; var cs={};
-    res.st.data.forEach(function(x){ ACT.stk[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', desc:x.desc||'', pk:Math.max(1,Number(x.packs)||1) }; if(x.categoria) cs[x.categoria]=1; });
+    res.st.data.forEach(function(x){ ACT.stk[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', marca:x.marca||'', desc:x.desc||'', pk:Math.max(1,Number(x.packs)||1) }; if(x.categoria) cs[x.categoria]=1; });
     ACT.cats=Object.keys(cs).sort();
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
@@ -139,14 +139,23 @@ function loadActivacion(){
   google.script.run.withSuccessHandler(function(r){ res.bb=r; listo(); }).withFailureHandler(function(e){ res.bb={ ok:false, error:e.message }; listo(); }).getMaestroMBEES(S.token);
   google.script.run.withSuccessHandler(function(r){ res.tc=r; listo(); }).withFailureHandler(function(){ res.tc=null; listo(); }).getTadaCatalogo(S.token);   // si falla, se usa la lista incluida
 }
-function _actCalcular(){ ACT.ev=(ACT.tada||[]).map(function(r){ return { r:r, v:_actEvaluar(r) }; }); }
+function _actCalcular(){
+  ACT.ev=(ACT.tada||[]).map(function(r){
+    var v=_actEvaluar(r), cs={}, ms={};
+    v.comps.forEach(function(c){ if(c.ign||!c.sku) return; if(c.cat) cs[c.cat]=1; if(c.marca) ms[c.marca]=1; });
+    return { r:r, v:v, cats:Object.keys(cs), marcas:Object.keys(ms) };
+  });
+}
+/* filtros de categoría y marca: un código entra si alguno de sus componentes coincide */
+function _actPasaCM(x){ return (!ACT.fcat||x.cats.indexOf(ACT.fcat)>=0)&&(!ACT.fmarca||x.marcas.indexOf(ACT.fmarca)>=0); }
 
 /* ── pantalla ── */
 function _actFechaLinda(iso){ var m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:String(iso||''); }
-function _actConteos(){ var c={ todos:0, apagar:0, encender:0, revisar:0, sin:0, hay:0, falta:0, obs:0 }; ACT.ev.forEach(function(x){ if(x.r.obs){ c.obs++; return; } c.todos++; var a=x.v.accion; if(a==='apagar') c.apagar++; else if(a==='encender') c.encender++; else if(a==='revisar') c.revisar++; else if(a==='hay') c.hay++; else if(a==='falta') c.falta++; else c.sin++; }); return c; }
+function _actConteos(){ var c={ todos:0, apagar:0, encender:0, revisar:0, sin:0, hay:0, falta:0, obs:0 }; ACT.ev.forEach(function(x){ if(!_actPasaCM(x)) return; if(x.r.obs){ c.obs++; return; } c.todos++; var a=x.v.accion; if(a==='apagar') c.apagar++; else if(a==='encender') c.encender++; else if(a==='revisar') c.revisar++; else if(a==='hay') c.hay++; else if(a==='falta') c.falta++; else c.sin++; }); return c; }
 function _actVisibles(){
   var q=_actNorm(ACT.q), f=ACT.filtro;
   return ACT.ev.filter(function(x){
+    if(!_actPasaCM(x)) return false;
     if(f==='obs') return !!x.r.obs&&(!q||_actNorm(x.r.d).indexOf(q)>=0);
     if(x.r.obs) return false;
     var a=x.v.accion, rc=x.r.id!==undefined&&ACT.recien[x.r.id];
@@ -247,6 +256,26 @@ function _actSegs(c){
   seg.push(['obs','Obsoletos',c.obs]);
   return seg;
 }
+/* opciones de categoría y marca con cuántos códigos tiene cada una (la marca depende de la categoría elegida) */
+function _actOpcionesCM(){
+  var cats={}, marcas={};
+  ACT.ev.forEach(function(x){
+    if(x.r.obs) return;
+    x.cats.forEach(function(k){ if(!ACT.fmarca||x.marcas.indexOf(ACT.fmarca)>=0) cats[k]=(cats[k]||0)+1; });
+    if(!ACT.fcat||x.cats.indexOf(ACT.fcat)>=0) x.marcas.forEach(function(k){ marcas[k]=(marcas[k]||0)+1; });
+  });
+  return { cats:cats, marcas:marcas };
+}
+function _actFiltrosCM(){
+  var o=_actOpcionesCM(), ck=Object.keys(o.cats).sort(), mk=Object.keys(o.marcas).sort();
+  var opt=function(m,k,sel){ return '<option value="'+esc(k)+'"'+(k===sel?' selected':'')+'>'+esc(k)+' ('+m[k]+')</option>'; };
+  return '<select class="inp filter-select act-fsel" aria-label="Categoría" onchange="actFcat(this.value)"><option value="">Todas las categorías</option>'+ck.map(function(k){ return opt(o.cats,k,ACT.fcat); }).join('')+'</select>'+
+    '<select class="inp filter-select act-fsel" aria-label="Marca" onchange="actFmarca(this.value)"><option value="">Todas las marcas</option>'+mk.map(function(k){ return opt(o.marcas,k,ACT.fmarca); }).join('')+'</select>'+
+    ((ACT.fcat||ACT.fmarca)?'<button type="button" class="btn btn-ghost btn-sm" onclick="actLimpiarCM()">Quitar filtros</button>':'');
+}
+function actFcat(v){ ACT.fcat=v; if(ACT.fmarca&&_actOpcionesCM().marcas[ACT.fmarca]===undefined) ACT.fmarca=''; ACT.sel={}; ACT.max=120; _actLista(); }
+function actFmarca(v){ ACT.fmarca=v; if(ACT.fcat&&_actOpcionesCM().cats[ACT.fcat]===undefined) ACT.fcat=''; ACT.sel={}; ACT.max=120; _actLista(); }
+function actLimpiarCM(){ ACT.fcat=''; ACT.fmarca=''; ACT.sel={}; ACT.max=120; _actLista(); }
 function _actLista(){
   var el=document.getElementById('act-lista'); if(!el) return;
   if(!ACT.tada||!ACT.tada.length){ el.innerHTML='<div class="empty"><div style="font-size:14px;font-weight:600;color:var(--text2)">Carga la lista de Tada para empezar</div><div style="font-size:13px;color:var(--text3);max-width:420px;text-align:center">Descarga el inventario de Tada Delivery a CSV y súbelo aquí. Luego verás qué códigos conviene apagar o encender según tu stock.</div></div>'; return; }
@@ -254,6 +283,7 @@ function _actLista(){
   var h='<div class="act-cards" id="act-cards">'+_actCards(c)+'</div>'+
     '<div class="sal2-pnl"><div class="sal2-fl"><div class="sal2-seg" role="group" aria-label="Filtrar">'+_actSegs(c).map(function(s){ return '<button class="'+(ACT.filtro===s[0]?'on':'')+'" aria-pressed="'+(ACT.filtro===s[0])+'" onclick="actFiltro(\''+s[0]+'\')">'+s[1]+' <span data-c="'+s[0]+'">'+s[2]+'</span></button>'; }).join('')+'</div>'+
     '<div class="sal2-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar código de Tada…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></div>'+
+    _actFiltrosCM()+
     '<span class="sal2-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
     '<div class="act-sel" id="act-sel"><span id="act-sel-n"></span><button class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></div>'+
     '<div class="act-nota">'+(ACT.filtro==='obs'?'<b>Productos obsoletos:</b> ya no se venden. No entran en las propuestas de apagar o encender ni en el resumen. Con «Restaurar» vuelven a la lista normal. Aplica a las tres sedes. ':'')+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando. ':'')+'Es una propuesta: apagas el código en Tada y lo marcas aquí con «Ya lo apagué». Queda guardado con quién y cuándo.</div>'+
@@ -290,8 +320,13 @@ function _actSelUi(){
 }
 function actMarcarSel(){
   var ids=Object.keys(ACT.sel).map(Number), activo=ACT.filtro==='encender'; if(!ids.length) return;
-  ACT.sel={}; ids.forEach(function(id){ actMarcar(id,activo,false,true); });
-  showToast(ids.length+(ids.length===1?' código marcado':' códigos marcados')+(activo?' como encendidos':' como apagados'),'ok'); _actSelUi();
+  var go=function(){
+    ACT.sel={}; ids.forEach(function(id){ actMarcar(id,activo,false,true); });
+    showToast(ids.length+(ids.length===1?' código marcado':' códigos marcados')+(activo?' como encendidos':' como apagados'),'ok'); _actSelUi();
+  };
+  if(ids.length<5){ go(); return; }
+  var ctx=(ACT.fcat?' · categoría '+ACT.fcat:'')+(ACT.fmarca?' · marca '+ACT.fmarca:'');
+  _confirmDialog('Marcar '+ids.length+' códigos','Vas a marcar '+ids.length+' códigos como '+(activo?'encendidos':'apagados')+' en Tada'+ctx+'. Recuerda hacerlo también en Tada; aquí solo queda el registro. Cada uno se puede deshacer.',go,activo?'Marcar como encendidos':'Marcar como apagados');
 }
 /* marcar que ya se apagó / encendió el código en Tada (queda guardado con quién y cuándo) */
 function actMarcar(id,activo,deshacer,silencioso){
@@ -515,7 +550,7 @@ function _actSyncRun(){
     var cambio=false;
     if(res.cat&&res.cat.ok&&res.cat.filas.length&&_actFirmaCat(res.cat.filas)!==_actFirmaCat(ACT.tada)&&!(Date.now()-(ACT.local||0)<3000)){ ACT.tada=res.cat.filas; ACT.fechaDb=res.cat.fecha||ACT.fechaDb; cambio=true; }
     if(res.st&&res.st.ok){
-      var m={}, cs={}; res.st.data.forEach(function(x){ m[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', desc:x.desc||'', pk:Math.max(1,Number(x.packs)||1) }; if(x.categoria) cs[x.categoria]=1; });
+      var m={}, cs={}; res.st.data.forEach(function(x){ m[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', marca:x.marca||'', desc:x.desc||'', pk:Math.max(1,Number(x.packs)||1) }; if(x.categoria) cs[x.categoria]=1; });
       if(_actFirmaStock(m)!==_actFirmaStock(ACT.stk)){ ACT.stk=m; ACT.cats=Object.keys(cs).sort(); cambio=true; }
     }
     if(cambio){
