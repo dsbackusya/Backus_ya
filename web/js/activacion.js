@@ -143,10 +143,13 @@ function _actCalcular(){
   ACT.ev=(ACT.tada||[]).map(function(r){
     var v=_actEvaluar(r), cs={}, ms={};
     v.comps.forEach(function(c){ if(c.ign||!c.sku) return; if(c.cat) cs[c.cat]=1; if(c.marca) ms[c.marca]=1; });
-    return { r:r, v:v, cats:Object.keys(cs), marcas:Object.keys(ms) };
+    var hay=[_actNorm(r.d)]; v.comps.forEach(function(c){ if(c.sku) hay.push(_actNorm(c.sku)); if(c.desc) hay.push(_actNorm(c.desc)); if(c.bees) hay.push(_actNorm(c.bees)); });
+    return { r:r, v:v, cats:Object.keys(cs), marcas:Object.keys(ms), hay:' '+hay.join(' | ')+' ' };
   });
 }
 /* filtros de categoría y marca: un código entra si alguno de sus componentes coincide */
+/* la búsqueda mira la descripción de Tada y también el SKU y el nombre de cada componente enlazado; todas las palabras deben aparecer */
+function _actCoincide(x,q){ var t=q.split(' '); for(var i=0;i<t.length;i++){ if(t[i]&&x.hay.indexOf(t[i])<0) return false; } return true; }
 function _actPasaCM(x){ return (!ACT.fcat||x.cats.indexOf(ACT.fcat)>=0)&&(!ACT.fmarca||x.marcas.indexOf(ACT.fmarca)>=0); }
 
 /* ── pantalla ── */
@@ -156,12 +159,12 @@ function _actVisibles(){
   var q=_actNorm(ACT.q), f=ACT.filtro;
   return ACT.ev.filter(function(x){
     if(!_actPasaCM(x)) return false;
-    if(f==='obs') return !!x.r.obs&&(!q||_actNorm(x.r.d).indexOf(q)>=0);
+    if(f==='obs') return !!x.r.obs&&(!q||_actCoincide(x,q));
     if(x.r.obs) return false;
     var a=x.v.accion, rc=x.r.id!==undefined&&ACT.recien[x.r.id];
     if(f==='apagar'&&a!=='apagar'&&rc!=='apagar') return false; if(f==='encender'&&a!=='encender'&&rc!=='encender') return false; if(f==='revisar'&&a!=='revisar') return false; if(f==='hay'&&a!=='hay') return false; if(f==='falta'&&a!=='falta') return false;
     if(f==='sin'&&(a!=='ok_on'&&a!=='ok_off')) return false;
-    if(q&&_actNorm(x.r.d).indexOf(q)<0) return false; return true; });
+    if(q&&!_actCoincide(x,q)) return false; return true; });
 }
 /* ── parte superior: estado de la lista y reglas ── */
 function _actHoyLima(){ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'}); }
@@ -302,7 +305,7 @@ function _actLista(){
   var c=_actConteos(), vis=_actVisibles(), todoSel=vis.some(_actElegible);
   var tono=function(k){ return (k==='apagar'||k==='falta')?' no':(k==='encender'||k==='hay')?' si':(k==='revisar')?' rv':''; };
   var h='<section class="sal2-pnl act-tb2" id="act-tb2"><div class="act-seg" role="group" aria-label="Estado">'+_actSegs(c).map(function(sg){ return '<button type="button" class="act-chip'+tono(sg[0])+(ACT.filtro===sg[0]?' on':'')+'" aria-pressed="'+(ACT.filtro===sg[0])+'" onclick="actFiltro(\''+sg[0]+'\')">'+sg[1]+' <i data-c="'+sg[0]+'">'+sg[2]+'</i></button>'; }).join('')+'</div>'+
-    '<label class="act-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar código de Tada…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></label>'+
+    '<label class="act-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar por descripción, SKU o producto…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></label>'+
     _actFiltrosCM()+
     '<span class="act-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
     '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
