@@ -1085,7 +1085,7 @@
       return sb.from('tada_catalogo').select('descripcion,precio,activo,extraido_en,posicion').eq('sede_id', sede).order('posicion');
     });
     return { ok: true, fecha: filas.length ? filas[0].extraido_en : '', filas: filas.map(function (r) {
-      return { d: str(r.descripcion), p: r.precio === null || r.precio === undefined ? '' : Number(r.precio).toFixed(2), on: !!r.activo };
+      return { d: str(r.descripcion), p: r.precio === null || r.precio === undefined ? '' : Number(r.precio).toFixed(2), on: r.activo === null || r.activo === undefined ? null : !!r.activo };
     }) };
   });
   API.guardarTadaCatalogo = guard(async function (p, filas, fecha) {

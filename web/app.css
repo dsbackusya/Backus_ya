@@ -5131,3 +5131,4 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .act-sug{grid-column:1/-1;font-size:11.5px;color:var(--text3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .act-sg{background:var(--surface);border:1px solid var(--border2);color:var(--text2);border-radius:8px;padding:4px 8px;font:12px 'Inter',sans-serif;cursor:pointer;text-align:left}
 .act-sg:hover{border-color:var(--accent);color:var(--text)}
+.act-on.nd{color:var(--text3);border-style:dashed}

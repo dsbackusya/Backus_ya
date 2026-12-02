@@ -103,10 +103,12 @@ function _actEvaluar(row){
     if(!c.ok) falta.push(c);
   });
   var ok=!falta.length, on=row.on===true, accion;
-  if(sin>0) accion='revisar'; else if(ok) accion=on?'ok_on':'encender'; else accion=on?'apagar':'ok_off';
+  if(sin>0) accion='revisar';
+  else if(row.on===null||row.on===undefined) accion=ok?'hay':'falta';   // la tienda aún no subió el estado de Tada
+  else if(ok) accion=on?'ok_on':'encender'; else accion=on?'apagar':'ok_off';
   return { comps:comps, falta:falta, sin:sin, ok:ok, accion:accion };
 }
-var ACT_ACC={ apagar:['Apagar','a-no'], encender:['Encender','a-si'], revisar:['Revisar','a-rv'], ok_on:['Activo · sin cambio','a-ok'], ok_off:['Apagado · sin cambio','a-ok'] };
+var ACT_ACC={ hay:['Hay stock de todo','a-si'], falta:['Falta stock','a-no'], apagar:['Apagar','a-no'], encender:['Encender','a-si'], revisar:['Revisar','a-rv'], ok_on:['Activo · sin cambio','a-ok'], ok_off:['Apagado · sin cambio','a-ok'] };
 
 /* ── carga de datos ── */
 function loadActivacion(){
@@ -142,12 +144,12 @@ function _actCalcular(){ ACT.ev=(ACT.tada||[]).map(function(r){ return { r:r, v:
 
 /* ── pantalla ── */
 function _actFechaLinda(iso){ var m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:String(iso||''); }
-function _actConteos(){ var c={ todos:ACT.ev.length, apagar:0, encender:0, revisar:0, sin:0 }; ACT.ev.forEach(function(x){ var a=x.v.accion; if(a==='apagar') c.apagar++; else if(a==='encender') c.encender++; else if(a==='revisar') c.revisar++; else c.sin++; }); return c; }
+function _actConteos(){ var c={ todos:ACT.ev.length, apagar:0, encender:0, revisar:0, sin:0, hay:0, falta:0 }; ACT.ev.forEach(function(x){ var a=x.v.accion; if(a==='apagar') c.apagar++; else if(a==='encender') c.encender++; else if(a==='revisar') c.revisar++; else if(a==='hay') c.hay++; else if(a==='falta') c.falta++; else c.sin++; }); return c; }
 function _actVisibles(){
   var q=_actNorm(ACT.q), f=ACT.filtro;
   return ACT.ev.filter(function(x){
     var a=x.v.accion;
-    if(f==='apagar'&&a!=='apagar') return false; if(f==='encender'&&a!=='encender') return false; if(f==='revisar'&&a!=='revisar') return false;
+    if(f==='apagar'&&a!=='apagar') return false; if(f==='encender'&&a!=='encender') return false; if(f==='revisar'&&a!=='revisar') return false; if(f==='hay'&&a!=='hay') return false; if(f==='falta'&&a!=='falta') return false;
     if(f==='sin'&&(a!=='ok_on'&&a!=='ok_off')) return false;
     if(q&&_actNorm(x.r.d).indexOf(q)<0) return false; return true; });
 }
@@ -174,20 +176,25 @@ function renderActivacion(){
 function _actLista(){
   var el=document.getElementById('act-lista'); if(!el) return;
   if(!ACT.tada||!ACT.tada.length){ el.innerHTML='<div class="empty"><div style="font-size:14px;font-weight:600;color:var(--text2)">Carga la lista de Tada para empezar</div><div style="font-size:13px;color:var(--text3);max-width:420px;text-align:center">Descarga el inventario de Tada Delivery a CSV y súbelo aquí. Luego verás qué códigos conviene apagar o encender según tu stock.</div></div>'; return; }
-  var c=_actConteos(), vis=_actVisibles(), seg=[['todos','Todos',c.todos],['apagar','Apagar',c.apagar],['encender','Encender',c.encender],['revisar','Revisar',c.revisar],['sin','Sin cambio',c.sin]];
+  var c=_actConteos(), vis=_actVisibles(), seg=[['todos','Todos',c.todos]];
+  if(c.hay||c.falta) seg.push(['falta','Falta stock',c.falta],['hay','Hay stock',c.hay]);
+  if(c.apagar||c.encender||c.sin||!(c.hay||c.falta)) seg.push(['apagar','Apagar',c.apagar],['encender','Encender',c.encender]);
+  seg.push(['revisar','Revisar',c.revisar]);
+  if(c.sin||!(c.hay||c.falta)) seg.push(['sin','Sin cambio',c.sin]);
   var h='<div class="sal2-pnl"><div class="sal2-fl"><div class="sal2-seg" role="group" aria-label="Filtrar">'+seg.map(function(s){ return '<button class="'+(ACT.filtro===s[0]?'on':'')+'" aria-pressed="'+(ACT.filtro===s[0])+'" onclick="actFiltro(\''+s[0]+'\')">'+s[1]+' <span>'+s[2]+'</span></button>'; }).join('')+'</div>'+
     '<div class="sal2-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar código de Tada…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></div>'+
     '<span class="sal2-cnt">'+vis.length+' de '+c.todos+'</span></div>'+
-    '<div class="act-nota">Es una propuesta: aquí no se cambia nada en Tada. «Apagar» = está activo en Tada pero falta stock. «Encender» = está apagado y ya hay stock de todo.</div>'+
+    '<div class="act-nota">'+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Sube su lista con «Cambiar lista» para ver qué apagar y qué encender. Mientras tanto se muestra si hay stock de todos los componentes. ':'')+'Es una propuesta: aquí no se cambia nada en Tada. «Apagar» = está activo en Tada pero falta stock. «Encender» = está apagado y ya hay stock de todo.</div>'+
     '<div class="act-tb"><div class="act-th"><span>Código de Tada</span><span>En Tada</span><span>Componentes y stock</span><span>Propuesta</span><span></span></div>';
   vis.slice(0,ACT.max).forEach(function(x){
     var v=x.v, a=ACT_ACC[v.accion], mot='';
     if(v.accion==='apagar') mot='Falta: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
-    else if(v.accion==='encender') mot='Hay stock de todo';
+    else if(v.accion==='encender'||v.accion==='hay') mot='Hay stock de todo';
+    else if(v.accion==='falta') mot='Falta: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
     else if(v.accion==='revisar') mot=v.sin+(v.sin===1?' componente sin SKU':' componentes sin SKU');
     else if(v.accion==='ok_off'&&v.falta.length) mot='Sigue apagado: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
     h+='<div class="act-r"><div class="act-d">'+esc(x.r.d)+(x.r.p?'<small>S/ '+esc(x.r.p)+'</small>':'')+'</div>'+
-      '<div><span class="act-on '+(x.r.on?'si':'no')+'">'+(x.r.on?'Activo':'Apagado')+'</span></div>'+
+      '<div><span class="act-on '+(x.r.on===null||x.r.on===undefined?'nd':x.r.on?'si':'no')+'">'+(x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado')+'</span></div>'+
       '<div class="act-cs">'+v.comps.map(_actCompHtml).join('')+'</div>'+
       '<div><span class="act-a '+a[1]+'">'+a[0]+'</span><small class="act-mot">'+esc(mot)+'</small></div>'+
       '<div><button class="btn btn-ghost btn-sm" onclick="actEditar('+ACT.ev.indexOf(x)+')">Editar</button></div></div>';
@@ -312,10 +319,10 @@ function actRestablecer(){
 /* ── exportar la propuesta ── */
 function exportActivacion(){
   if(!ACT.ev.length){ showToast('Primero carga la lista de Tada','err'); return; }
-  var f=_actVisibles().filter(function(x){ return ACT.filtro!=='todos'||x.v.accion==='apagar'||x.v.accion==='encender'||x.v.accion==='revisar'; });
+  var f=_actVisibles().filter(function(x){ return ACT.filtro!=='todos'||x.v.accion==='apagar'||x.v.accion==='encender'||x.v.accion==='revisar'||x.v.accion==='falta'; });
   _exportXLSX(['Código de Tada','Precio S/','En Tada','Propuesta','Motivo','Componentes'],f,function(x){
-    var a=ACT_ACC[x.v.accion][0], mot=x.v.accion==='apagar'||x.v.accion==='ok_off'?x.v.falta.map(_actCorto).join(' | '):x.v.accion==='revisar'?x.v.sin+' componente(s) sin SKU':'';
-    return [x.r.d,x.r.p,x.r.on?'Activo':'Apagado',a,mot,x.v.comps.map(function(c){ return c.ign?c.txt+' [ignorado]':(c.sku?(c.desc||c.bees||c.txt)+' (SKU '+c.sku+', '+c.packs+' packs)':c.txt+' [sin SKU]'); }).join(' + ')];
+    var a=ACT_ACC[x.v.accion][0], mot=x.v.accion==='apagar'||x.v.accion==='ok_off'||x.v.accion==='falta'?x.v.falta.map(_actCorto).join(' | '):x.v.accion==='revisar'?x.v.sin+' componente(s) sin SKU':'';
+    return [x.r.d,x.r.p,x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado',a,mot,x.v.comps.map(function(c){ return c.ign?c.txt+' [ignorado]':(c.sku?(c.desc||c.bees||c.txt)+' (SKU '+c.sku+', '+c.packs+' packs)':c.txt+' [sin SKU]'); }).join(' + ')];
   },'Activacion','activacion_codigos_tada');
 }
 
