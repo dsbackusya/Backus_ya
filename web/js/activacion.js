@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_UMBRAL0={ 'CERVEZAS':4 };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
@@ -148,8 +148,8 @@ function _actConteos(){ var c={ todos:ACT.ev.length, apagar:0, encender:0, revis
 function _actVisibles(){
   var q=_actNorm(ACT.q), f=ACT.filtro;
   return ACT.ev.filter(function(x){
-    var a=x.v.accion;
-    if(f==='apagar'&&a!=='apagar') return false; if(f==='encender'&&a!=='encender') return false; if(f==='revisar'&&a!=='revisar') return false; if(f==='hay'&&a!=='hay') return false; if(f==='falta'&&a!=='falta') return false;
+    var a=x.v.accion, rc=x.r.id!==undefined&&ACT.recien[x.r.id];
+    if(f==='apagar'&&a!=='apagar'&&rc!=='apagar') return false; if(f==='encender'&&a!=='encender'&&rc!=='encender') return false; if(f==='revisar'&&a!=='revisar') return false; if(f==='hay'&&a!=='hay') return false; if(f==='falta'&&a!=='falta') return false;
     if(f==='sin'&&(a!=='ok_on'&&a!=='ok_off')) return false;
     if(q&&_actNorm(x.r.d).indexOf(q)<0) return false; return true; });
 }
@@ -193,16 +193,38 @@ function _actLista(){
     else if(v.accion==='falta') mot='Falta: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
     else if(v.accion==='revisar') mot=v.sin+(v.sin===1?' componente sin SKU':' componentes sin SKU');
     else if(v.accion==='ok_off'&&v.falta.length) mot='Sigue apagado: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
-    h+='<div class="act-r"><div class="act-d">'+esc(x.r.d)+(x.r.p?'<small>S/ '+esc(x.r.p)+'</small>':'')+'</div>'+
+    var rc=x.r.id!==undefined&&ACT.recien[x.r.id], marca='', botones='', i=ACT.ev.indexOf(x);
+    if(x.r.cuando) marca='<small class="act-mot act-hecho">'+(x.r.on===false?'Apagado':'Encendido')+' ✓ '+esc(x.r.quien||'')+' · '+_actHora(x.r.cuando)+'</small>';
+    if(x.r.id!==undefined){
+      if(rc) botones='<button class="btn btn-ghost btn-sm" onclick="actDeshacer('+x.r.id+')">Deshacer</button>';
+      else if(v.accion==='apagar') botones='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+x.r.id+',false)">Ya lo apagué</button>';
+      else if(v.accion==='encender') botones='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+x.r.id+',true)">Ya lo encendí</button>';
+    }
+    h+='<div class="act-r'+(rc?' act-ok':'')+'"><div class="act-d">'+esc(x.r.d)+(x.r.p?'<small>S/ '+esc(x.r.p)+'</small>':'')+'</div>'+
       '<div><span class="act-on '+(x.r.on===null||x.r.on===undefined?'nd':x.r.on?'si':'no')+'">'+(x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado')+'</span></div>'+
       '<div class="act-cs">'+v.comps.map(_actCompHtml).join('')+'</div>'+
-      '<div><span class="act-a '+a[1]+'">'+a[0]+'</span><small class="act-mot">'+esc(mot)+'</small></div>'+
-      '<div><button class="btn btn-ghost btn-sm" onclick="actEditar('+ACT.ev.indexOf(x)+')">Editar</button></div></div>';
+      '<div><span class="act-a '+a[1]+'">'+a[0]+'</span><small class="act-mot">'+esc(mot)+'</small>'+marca+'</div>'+
+      '<div class="act-bs">'+botones+'<button class="btn btn-ghost btn-sm" onclick="actEditar('+i+')">Editar</button></div></div>';
   });
   if(vis.length>ACT.max) h+='<div class="act-mas"><button class="btn btn-ghost btn-sm" onclick="actMas()">Mostrar más ('+(vis.length-ACT.max)+' restantes)</button></div>';
   if(!vis.length) h+='<div class="act-mas" style="color:var(--text3)">Nada que mostrar con este filtro.</div>';
   el.innerHTML=h+'</div></div>';
 }
+function _actHora(iso){ var d=new Date(iso); return isNaN(d)?'':d.toLocaleString('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}); }
+/* marcar que ya se apagó / encendió el código en Tada (queda guardado con quién y cuándo) */
+function actMarcar(id,activo,deshacer){
+  var r=ACT.tada.filter(function(x){ return x.id===id; })[0]; if(!r) return;
+  var prev={ on:r.on, cuando:r.cuando, quien:r.quien }, ev=ACT.ev.filter(function(e){ return e.r===r; })[0], orig=ev?ev.v.accion:'';
+  if(!deshacer) ACT.recien[id]=orig; else delete ACT.recien[id];
+  r.on=activo; r.cuando=deshacer?'':new Date().toISOString(); r.quien=deshacer?'':(S.usuario||'');
+  _actCalcular(); _actLista();
+  var volver=function(msg){ r.on=prev.on; r.cuando=prev.cuando; r.quien=prev.quien; if(deshacer) ACT.recien[id]=orig; else delete ACT.recien[id]; _actCalcular(); _actLista(); showToast(msg,'err'); };
+  google.script.run.withSuccessHandler(function(res){
+    if(!res||!res.ok){ volver((res&&res.error)||'No se pudo guardar el cambio'); return; }
+    if(!deshacer) showToast((activo?'Marcado como encendido: ':'Marcado como apagado: ')+r.d.slice(0,60),'ok');
+  }).withFailureHandler(function(e){ volver('No se pudo guardar: '+e.message); }).marcarTadaEstado(S.token,id,activo,!!deshacer);
+}
+function actDeshacer(id){ var r=ACT.tada.filter(function(x){ return x.id===id; })[0]; if(r) actMarcar(id,!r.on,true); }
 function _actCorto(c){ return (c.desc||c.bees||c.txt)+' ('+c.packs+' de '+c.need+' packs)'; }
 function _actCompHtml(c){
   if(c.ign) return '<div class="act-cp ig"><b>'+esc(c.txt)+'</b><span>Ignorado'+(c.auto?' (regalo)':'')+'</span></div>';
@@ -211,7 +233,7 @@ function _actCompHtml(c){
   var tag=c.tipo==='aprox'?' · aprox.':c.tipo==='prefijo'?' · ×'+c.factor:c.tipo==='manual'?' · manual':'';
   return '<div class="act-cp '+(c.ok?'ok':'no')+'"><b>'+esc(c.desc||c.bees||c.txt)+'</b><span>SKU '+esc(c.sku)+' · stock '+c.units+' · '+c.packs+' packs (pide '+c.factor+' u. · mínimo '+c.need+')'+tag+'</span></div>';
 }
-function actFiltro(f){ ACT.filtro=f; ACT.max=120; _actLista(); }
+function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.max=120; _actLista(); }
 function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.querySelector('#act-lista .sal2-srch input'); if(i){ i.focus(); var n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }
 function actMas(){ ACT.max+=200; _actLista(); }
 function actUmbral(cat,v){ ACT.umbral[cat]=Math.max(0,parseInt(v,10)||0); _actGuardar('umbral',ACT.umbral); _actCalcular(); _actLista(); showToast('Mínimo de '+cat+': '+ACT.umbral[cat]+' packs','ok'); }

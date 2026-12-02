@@ -1082,11 +1082,20 @@
   API.getTadaCatalogo = guard(async function (p) {
     var sede = exigirSede(p, null);
     var filas = await todas(function () {
-      return sb.from('tada_catalogo').select('descripcion,precio,activo,extraido_en,posicion').eq('sede_id', sede).order('posicion');
+      return sb.from('tada_catalogo').select('id,descripcion,precio,activo,extraido_en,posicion,estado_actualizado_en,estado_actualizado_por').eq('sede_id', sede).order('posicion');
     });
     return { ok: true, fecha: filas.length ? filas[0].extraido_en : '', filas: filas.map(function (r) {
-      return { d: str(r.descripcion), p: r.precio === null || r.precio === undefined ? '' : Number(r.precio).toFixed(2), on: r.activo === null || r.activo === undefined ? null : !!r.activo };
+      return { id: r.id, cuando: r.estado_actualizado_en || '', quien: str(r.estado_actualizado_por), d: str(r.descripcion), p: r.precio === null || r.precio === undefined ? '' : Number(r.precio).toFixed(2), on: r.activo === null || r.activo === undefined ? null : !!r.activo };
     }) };
+  });
+  // Marca que ya se apago (activo=false) o se encendio (activo=true) un codigo en Tada; queda guardado con quien y cuando.
+  API.marcarTadaEstado = guard(async function (p, id, activo, limpiar) {
+    var sede = exigirSede(p, null);
+    var r = await sb.from('tada_catalogo').update({ activo: activo, estado_actualizado_en: limpiar ? null : new Date().toISOString(), estado_actualizado_por: limpiar ? null : p.usuario })
+      .eq('id', Number(id)).eq('sede_id', sede).select('id,estado_actualizado_en');
+    if (r.error) throw r.error;
+    if (!r.data.length) return { ok: false, error: 'No se pudo actualizar (sin permiso o el código ya no existe).' };
+    return { ok: true, cuando: r.data[0].estado_actualizado_en || '' };
   });
   API.guardarTadaCatalogo = guard(async function (p, filas, fecha) {
     var sede = exigirSede(p, null);
