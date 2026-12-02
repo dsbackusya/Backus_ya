@@ -479,9 +479,9 @@ function exportActivacion(){
 }
 
 /* ── actualización en vivo ──
-   · Ventas (salidas): llegan al instante por el canal de tiempo real.
-   · Catálogo de Tada (otros equipos marcando apagado/obsoleto/agregando) y stock por entradas, mermas y conteos:
-     se revisan mientras la pantalla está abierta (catálogo cada 15 s, stock cada 30 s) y al volver a la pestaña.
+   · Tiempo real: ventas, entradas, mermas y conteos de la sede, y el catálogo de Tada (otros equipos marcando
+     apagado/obsoleto o agregando) llegan al instante por el canal de Supabase.
+   · Red de seguridad: cada 15 s (catálogo) y 30 s (stock) mientras la pantalla está abierta y al volver a la pestaña.
    Si hay una ventana abierta o se está escribiendo en el buscador, la actualización espera. */
 var ACT_VIVO_MS=15000;
 function _actOcupado(){
@@ -495,16 +495,17 @@ function _actVivoUi(){
   var hh=ACT.upd?ACT.upd.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'';
   e.className='act-vivo'+(ACT.vivo?'':' off');
   e.textContent=(ACT.vivo?'En vivo':'Revisando cada 15 s')+(hh?' · '+hh:'');
-  e.title='Las ventas llegan al instante. El catálogo de Tada se revisa cada 15 segundos; el stock por entradas, mermas y conteos, cada 30.';
+  e.title=ACT.vivo?'Ventas, entradas, mermas, conteos y cambios del catálogo de Tada llegan al instante.':'Sin conexión en vivo: se revisa el catálogo cada 15 s y el stock cada 30 s.';
 }
 function _actSync(que){
   ACT._pend=ACT._pend||{};
   if(que==='todo'){ ACT._pend.cat=true; ACT._pend.stock=true; } else ACT._pend[que]=true;
-  clearTimeout(ACT._st); ACT._st=setTimeout(_actSyncRun,que==='stock'?1200:50);
+  _actAgendar(que==='stock'?1500:100);
 }
+function _actAgendar(ms){ if(ACT._st) return; ACT._st=setTimeout(function(){ ACT._st=null; _actSyncRun(); },ms); }
 function _actSyncRun(){
   if(typeof CURRENT_PAGE==='undefined'||CURRENT_PAGE!=='activacion'||document.hidden){ ACT.sucio=true; return; }
-  if(ACT.sync) { ACT._st=setTimeout(_actSyncRun,1500); return; }
+  if(ACT.sync){ _actAgendar(1500); return; }
   var p=ACT._pend||{}; ACT._pend={}; if(!p.cat&&!p.stock) return;
   ACT.sync=true;
   var res={}, falta=(p.cat?1:0)+(p.stock?1:0);
@@ -518,7 +519,7 @@ function _actSyncRun(){
       if(_actFirmaStock(m)!==_actFirmaStock(ACT.stk)){ ACT.stk=m; ACT.cats=Object.keys(cs).sort(); cambio=true; }
     }
     if(cambio){
-      if(_actOcupado()){ ACT._pend.cat=ACT._pend.cat||p.cat; ACT._pend.stock=ACT._pend.stock||p.stock; ACT.upd=null; ACT.sync=false; ACT._st=setTimeout(_actSyncRun,3000); return; }
+      if(_actOcupado()){ ACT._pend.cat=ACT._pend.cat||p.cat; ACT._pend.stock=ACT._pend.stock||p.stock; ACT.upd=null; ACT.sync=false; _actAgendar(3000); return; }
       _actCalcular(); renderActivacion();
     } else _actVivoUi();
   };
@@ -527,7 +528,7 @@ function _actSyncRun(){
 }
 function _actVivoIniciar(){
   if(ACT._vivoOn) return; ACT._vivoOn=true;
-  try{ if(window.TadaRealtime&&TadaRealtime.activacion) TadaRealtime.activacion(function(){ _actSync('stock'); },function(ok){ ACT.vivo=!!ok; _actVivoUi(); },function(){ _actSync('todo'); }); }catch(e){}
+  try{ if(window.TadaRealtime&&TadaRealtime.activacion) TadaRealtime.activacion(function(){ _actSync('stock'); },function(){ _actSync('cat'); },function(ok){ ACT.vivo=!!ok; _actVivoUi(); },function(){ _actSync('todo'); }); }catch(e){}
   var n=0;
   setInterval(function(){
     if(typeof CURRENT_PAGE==='undefined'||CURRENT_PAGE!=='activacion'||document.hidden) return;

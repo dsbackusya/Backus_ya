@@ -1692,21 +1692,25 @@
           _rt.visto = true;
         });
     },
-    // Ventas en vivo para Activacion de codigos (canal propio, no interfiere con el de Salidas): avisa cuando hay una venta nueva o editada.
-    activacion: async function (onVenta, onEstado, onReconectar) {
+    // Tiempo real para Activacion de codigos (canal propio, no interfiere con el de Salidas):
+    // onStock = cambio en ventas, entradas, mermas o conteos de la sede; onCatalogo = cambio en el catalogo de Tada de la sede.
+    activacion: async function (onStock, onCatalogo, onEstado, onReconectar) {
       if (_rt.actCanal) { try { sb.removeChannel(_rt.actCanal); } catch (e) { /* ignorar */ } _rt.actCanal = null; }
       var p = await contexto();
       if (!p || p.rol !== 'store') return;
       var f = 'sede_id=eq.' + p.sede_id, visto = false;
-      _rt.actCanal = sb.channel('activacion-vivo')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'salidas', filter: f }, function () { onVenta(); })
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'salidas', filter: f }, function () { onVenta(); })
-        .subscribe(function (status) {
-          if (onEstado) onEstado(status === 'SUBSCRIBED');
-          if (status !== 'SUBSCRIBED') return;
-          if (visto && onReconectar) onReconectar();
-          visto = true;
-        });
+      var ch = sb.channel('activacion-vivo');
+      ['salidas', 'entradas', 'mt', 'conteos'].forEach(function (t) {
+        ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: t, filter: f }, function () { onStock(); });
+        ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: t, filter: f }, function () { onStock(); });
+      });
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'tada_catalogo', filter: f }, function () { onCatalogo(); });
+      _rt.actCanal = ch.subscribe(function (status) {
+        if (onEstado) onEstado(status === 'SUBSCRIBED');
+        if (status !== 'SUBSCRIBED') return;
+        if (visto && onReconectar) onReconectar();
+        visto = true;
+      });
     },
     // true si el canal está conectado (el celular puede dejarlo caído al volver de segundo plano)
     vivo: function () { return !!(_rt.canal && _rt.canal.state === 'joined'); },
