@@ -5194,3 +5194,4 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 @media (hover:hover) and (pointer:fine){.act-step button:hover{background:rgba(255,255,255,.07);color:#fff}.act-dis:hover{background:rgba(255,255,255,.05)}}
 @media (max-width:640px){.act-cat{grid-template-columns:minmax(0,1fr) auto}.act-cat small{display:none}}
 @media (prefers-reduced-motion:reduce){.act-saved,.act-step button,.act-sw,.act-sw::after,.act-dis,.act-dis svg{transition:none}.act-cats.on{animation:none}}
+.act-lk{display:flex;gap:14px;justify-content:flex-end}

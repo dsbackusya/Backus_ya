@@ -1082,10 +1082,10 @@
   API.getTadaCatalogo = guard(async function (p) {
     var sede = exigirSede(p, null);
     var filas = await todas(function () {
-      return sb.from('tada_catalogo').select('id,descripcion,precio,activo,extraido_en,posicion,estado_actualizado_en,estado_actualizado_por').eq('sede_id', sede).order('posicion');
+      return sb.from('tada_catalogo').select('id,descripcion,precio,activo,extraido_en,posicion,estado_actualizado_en,estado_actualizado_por,obsoleto,obsoleto_en,obsoleto_por').eq('sede_id', sede).order('posicion');
     });
     return { ok: true, fecha: filas.length ? filas[0].extraido_en : '', filas: filas.map(function (r) {
-      return { id: r.id, cuando: r.estado_actualizado_en || '', quien: str(r.estado_actualizado_por), d: str(r.descripcion), p: r.precio === null || r.precio === undefined ? '' : Number(r.precio).toFixed(2), on: r.activo === null || r.activo === undefined ? null : !!r.activo };
+      return { obs: !!r.obsoleto, obsCuando: r.obsoleto_en || '', obsQuien: str(r.obsoleto_por), id: r.id, cuando: r.estado_actualizado_en || '', quien: str(r.estado_actualizado_por), d: str(r.descripcion), p: r.precio === null || r.precio === undefined ? '' : Number(r.precio).toFixed(2), on: r.activo === null || r.activo === undefined ? null : !!r.activo };
     }) };
   });
   // Marca que ya se apago (activo=false) o se encendio (activo=true) un codigo en Tada; queda guardado con quien y cuando.
@@ -1098,6 +1098,13 @@
     return { ok: true, cuando: r.data[0].estado_actualizado_en || '' };
   });
   // Agrega productos nuevos al catalogo de Tada (en las 3 sedes) sin tocar los que ya estan.
+  // Producto obsoleto (ya no se vende): se marca por descripcion en las 3 sedes; reversible.
+  API.marcarTadaObsoleto = guard(async function (p, id, obsoleto) {
+    var sede = exigirSede(p, null);
+    var r = await sb.rpc('marcar_tada_obsoleto', { p_sede: sede, p_id: Number(id), p_obsoleto: !!obsoleto, p_usuario: p.usuario });
+    if (r.error) throw r.error;
+    return { ok: true, n: r.data };
+  });
   API.agregarTadaCatalogo = guard(async function (p, filas) {
     var sede = exigirSede(p, null);
     if (!Array.isArray(filas) || !filas.length) return { ok: false, error: 'No hay productos para agregar.' };
