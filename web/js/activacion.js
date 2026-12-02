@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -186,19 +186,37 @@ function _actTopHtml(){
   return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
       '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
       '<div class="act-bt">'+(n&&!ACT.incl?'<button type="button" class="btn btn-ghost btn-sm" onclick="actAgregarUno()">Agregar uno</button>':'')+'<label class="btn btn-primary btn-sm act-file">'+(n&&!ACT.incl?'Agregar productos':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></div></section>'+
-    '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rh"><div><h2>Cuándo dejar un código activo</h2><p>Todos sus componentes deben tener al menos estos packs completos (packs = stock ÷ unidades por pack del SKU, igual que en Stock actual).</p></div><span class="act-saved" id="act-saved" role="status">Guardado ✓</span></div>'+
-      '<div class="act-main">'+
+    '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rl"><span>Reglas:</span><span>Cervezas <b id="act-rs-c">'+_actNeed('CERVEZAS')+'</b> packs</span><i class="act-sep"></i><span>Resto <b id="act-rs-r">'+_actNeed('*')+'</b></span><i class="act-sep"></i><span>Regalos: <b id="act-rs-g">'+(ACT.ign?'se ignoran':'se evalúan')+'</b></span><span class="act-saved" id="act-saved" role="status">Guardado ✓</span><span class="act-sp"></span>'+
+      '<button type="button" class="btn btn-ghost btn-sm" id="act-rl-b" aria-expanded="'+(ACT.reglasAbierto?'true':'false')+'" aria-controls="act-rl-ed" title="Todos los componentes deben tener al menos estos packs completos (packs = stock ÷ unidades por pack del SKU, igual que en Stock actual)" onclick="actReglas()">'+(ACT.reglasAbierto?'Cerrar':'Editar reglas')+'</button></div>'+
+      '<div class="act-rl-ed'+(ACT.reglasAbierto?' on':'')+'" id="act-rl-ed"><div class="act-main">'+
         '<div class="act-rule"><div class="n"><b>Cervezas</b><small>'+cc.cerv+' códigos</small></div>'+_actStepHtml('CERVEZAS',_actNeed('CERVEZAS'))+'</div>'+
         '<div class="act-rule"><div class="n"><b>Resto de categorías</b><small>'+cc.resto+' códigos</small></div>'+_actStepHtml('*',_actNeed('*'))+'</div>'+
         '<div class="act-rule g"><div class="n"><b>Ignorar regalos sin SKU</b><small>Polo, vasos, shaker, cooler… · '+(reg?'afectaría a '+reg+(reg===1?' componente':' componentes'):'ninguno por ahora')+'</small></div><button type="button" class="act-sw" id="act-sw" role="switch" aria-checked="'+(ACT.ign?'true':'false')+'" aria-label="Ignorar regalos y accesorios sin SKU" onclick="actIgnorar(this.getAttribute(\'aria-checked\')!==\'true\')"></button></div>'+
         (otras.length?'<button type="button" class="act-dis" id="act-dis" aria-expanded="'+(ACT.catAbierto?'true':'false')+'" aria-controls="act-cats" onclick="actCats()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>Por categoría <span>· '+otras.length+' más</span></button>':'')+
       '</div>'+
-      '<div class="act-cats'+(ACT.catAbierto?' on':'')+'" id="act-cats">'+filas+'</div></section>';
+      '<div class="act-cats'+(ACT.catAbierto?' on':'')+'" id="act-cats">'+filas+'</div></div></section>';
 }
 function renderActivacion(){
   var root=document.getElementById('activacion-root'); if(!root) return;
   root.innerHTML='<div class="act-wrap">'+_actTopHtml()+'<div id="act-lista"></div></div>';
-  _actLista(); _actVivoUi();
+  _actLista(); _actVivoUi(); _actListenersUI();
+}
+/* cierre de menús y panel de filtros al hacer clic fuera o con Escape (se registra una sola vez) */
+function _actListenersUI(){
+  if(ACT._lui) return; ACT._lui=true;
+  document.addEventListener('click',function(){ _actCerrarMenus(); if(ACT.pop) actPopCerrar(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ _actCerrarMenus(); if(ACT.pop) actPopCerrar(); } });
+}
+function _actCerrarMenus(){ Array.prototype.forEach.call(document.querySelectorAll('.act-menu.on'),function(m){ m.classList.remove('on'); }); }
+function actMenu(e,k){ e.stopPropagation(); var m=document.getElementById('act-mn-'+k), on=m&&!m.classList.contains('on'); _actCerrarMenus(); if(on) m.classList.add('on'); }
+function actReglas(){
+  ACT.reglasAbierto=!ACT.reglasAbierto;
+  var e=document.getElementById('act-rl-ed'), b=document.getElementById('act-rl-b');
+  if(e) e.classList.toggle('on',ACT.reglasAbierto); if(b){ b.setAttribute('aria-expanded',ACT.reglasAbierto?'true':'false'); b.textContent=ACT.reglasAbierto?'Cerrar':'Editar reglas'; }
+}
+function _actResumenReglas(){
+  var c=document.getElementById('act-rs-c'), r=document.getElementById('act-rs-r'), g=document.getElementById('act-rs-g');
+  if(c) c.textContent=_actNeed('CERVEZAS'); if(r) r.textContent=_actNeed('*'); if(g) g.textContent=ACT.ign?'se ignoran':'se evalúan';
 }
 function _actFlash(){ var e=document.getElementById('act-saved'); if(!e) return; e.classList.add('on'); clearTimeout(ACT._ft); ACT._ft=setTimeout(function(){ e.classList.remove('on'); },1400); }
 /* − / + de las reglas: guarda en este navegador y recalcula sin redibujar la parte superior */
@@ -207,7 +225,7 @@ function actStep(btn,d){
   var v=Math.max(0,Math.min(99,(parseInt(out.textContent,10)||0)+d)); out.textContent=v;
   ACT.umbral[k]=v; _actGuardar('umbral',ACT.umbral); _actCalcular();
   if(k==='*'){ Array.prototype.forEach.call(document.querySelectorAll('.act-cat .act-step'),function(s){ var c=s.getAttribute('data-k'); if(ACT.umbral[c]===undefined) s.querySelector('output').textContent=v; }); }
-  _actLista(); _actFlash();
+  _actResumenReglas(); _actLista(); _actFlash();
 }
 function actCats(){
   ACT.catAbierto=!ACT.catAbierto;
@@ -225,7 +243,9 @@ function _actAccionHtml(x){
   else if(id!==undefined&&v.accion==='apagar') h='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+id+',false)">Ya lo apagué</button>';
   else if(id!==undefined&&v.accion==='encender') h='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+id+',true)">Ya lo encendí</button>';
   else h='<span class="act-a '+a[1]+'">'+a[0]+'</span>'+hecho;
-  return h+'<span class="act-lk"><button class="act-ed-b" onclick="actEditar('+ACT.ev.indexOf(x)+')">Editar</button>'+(id!==undefined?'<button class="act-ed-b" title="Producto obsoleto: ya no se vende" onclick="actObsoleto('+id+',true)">Obsoleto</button>':'')+'</span>';
+  var i=ACT.ev.indexOf(x), k=id!==undefined?id:'i'+i;
+  return h+'<div class="act-mw"><button type="button" class="act-ico" aria-label="Más acciones" aria-haspopup="menu" onclick="actMenu(event,\''+k+'\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>'+
+    '<div class="act-menu" id="act-mn-'+k+'" role="menu" onclick="event.stopPropagation()"><button type="button" role="menuitem" onclick="actEditar('+i+')">Editar componentes</button>'+(id!==undefined?'<button type="button" role="menuitem" class="dg" onclick="actObsoleto('+id+',true)">Marcar obsoleto</button>':'')+'</div></div>';
 }
 function _actFilaObsHtml(x){
   var id=x.r.id;
@@ -242,10 +262,6 @@ function _actFilaHtml(x){
     '<div class="act-d">'+esc(x.r.d)+'<small>'+(x.r.p?'S/ '+esc(x.r.p)+' · ':'')+_actPillHtml(x)+'</small></div>'+
     '<div class="act-cs">'+x.v.comps.map(_actCompHtml).join('')+'</div>'+
     '<div class="act-bs">'+_actAccionHtml(x)+'</div></div>';
-}
-function _actCards(c){
-  var k=(c.hay||c.falta)?[['falta','Falta stock',c.falta,'no'],['hay','Hay stock',c.hay,'si'],['revisar','Por revisar',c.revisar,'rv']]:[['apagar','Por apagar',c.apagar,'no'],['encender','Por encender',c.encender,'si'],['revisar','Por revisar',c.revisar,'rv']];
-  return k.map(function(x){ return '<button type="button" class="act-kp '+x[3]+(ACT.filtro===x[0]?' on':'')+'" onclick="actFiltro(\''+x[0]+'\')"><small>'+x[1]+'</small><b data-n="'+x[0]+'">'+x[2]+'</b></button>'; }).join('');
 }
 function _actSegs(c){
   var seg=[['todos','Todos',c.todos]];
@@ -267,12 +283,16 @@ function _actOpcionesCM(){
   return { cats:cats, marcas:marcas };
 }
 function _actFiltrosCM(){
-  var o=_actOpcionesCM(), ck=Object.keys(o.cats).sort(), mk=Object.keys(o.marcas).sort();
+  var o=_actOpcionesCM(), ck=Object.keys(o.cats).sort(), mk=Object.keys(o.marcas).sort(), n=(ACT.fcat?1:0)+(ACT.fmarca?1:0);
   var opt=function(m,k,sel){ return '<option value="'+esc(k)+'"'+(k===sel?' selected':'')+'>'+esc(k)+' ('+m[k]+')</option>'; };
-  return '<select class="inp filter-select act-fsel" aria-label="Categoría" onchange="actFcat(this.value)"><option value="">Todas las categorías</option>'+ck.map(function(k){ return opt(o.cats,k,ACT.fcat); }).join('')+'</select>'+
-    '<select class="inp filter-select act-fsel" aria-label="Marca" onchange="actFmarca(this.value)"><option value="">Todas las marcas</option>'+mk.map(function(k){ return opt(o.marcas,k,ACT.fmarca); }).join('')+'</select>'+
-    ((ACT.fcat||ACT.fmarca)?'<button type="button" class="btn btn-ghost btn-sm" onclick="actLimpiarCM()">Quitar filtros</button>':'');
+  return '<div class="act-fw'+(n?' has':'')+'"><button type="button" class="btn btn-ghost" id="act-fb" aria-expanded="'+(ACT.pop?'true':'false')+'" aria-controls="act-pop" onclick="actPop(event)">Filtros</button><span class="act-bd">'+n+'</span>'+
+    '<div class="act-pop'+(ACT.pop?' on':'')+'" id="act-pop" role="dialog" aria-label="Filtros" onclick="event.stopPropagation()">'+
+      '<label for="act-fc">Categoría</label><select class="inp filter-select" id="act-fc" onchange="actFcat(this.value)"><option value="">Todas las categorías</option>'+ck.map(function(k){ return opt(o.cats,k,ACT.fcat); }).join('')+'</select>'+
+      '<label for="act-fm">Marca</label><select class="inp filter-select" id="act-fm" onchange="actFmarca(this.value)"><option value="">Todas las marcas</option>'+mk.map(function(k){ return opt(o.marcas,k,ACT.fmarca); }).join('')+'</select>'+
+      '<div class="act-pop-f"><button type="button" class="btn btn-ghost btn-sm" onclick="actLimpiarCM()">Quitar filtros</button><button type="button" class="btn btn-primary btn-sm" onclick="actPopCerrar()">Listo</button></div></div></div>';
 }
+function actPop(e){ e.stopPropagation(); _actCerrarMenus(); ACT.pop=!ACT.pop; var p=document.getElementById('act-pop'), b=document.getElementById('act-fb'); if(p) p.classList.toggle('on',ACT.pop); if(b) b.setAttribute('aria-expanded',ACT.pop?'true':'false'); }
+function actPopCerrar(){ ACT.pop=false; var p=document.getElementById('act-pop'), b=document.getElementById('act-fb'); if(p) p.classList.remove('on'); if(b) b.setAttribute('aria-expanded','false'); }
 function actFcat(v){ ACT.fcat=v; if(ACT.fmarca&&_actOpcionesCM().marcas[ACT.fmarca]===undefined) ACT.fmarca=''; ACT.sel={}; ACT.max=120; _actLista(); }
 function actFmarca(v){ ACT.fmarca=v; if(ACT.fcat&&_actOpcionesCM().cats[ACT.fcat]===undefined) ACT.fcat=''; ACT.sel={}; ACT.max=120; _actLista(); }
 function actLimpiarCM(){ ACT.fcat=''; ACT.fmarca=''; ACT.sel={}; ACT.max=120; _actLista(); }
@@ -280,13 +300,13 @@ function _actLista(){
   var el=document.getElementById('act-lista'); if(!el) return;
   if(!ACT.tada||!ACT.tada.length){ el.innerHTML='<div class="empty"><div style="font-size:14px;font-weight:600;color:var(--text2)">Carga la lista de Tada para empezar</div><div style="font-size:13px;color:var(--text3);max-width:420px;text-align:center">Descarga el inventario de Tada Delivery a CSV y súbelo aquí. Luego verás qué códigos conviene apagar o encender según tu stock.</div></div>'; return; }
   var c=_actConteos(), vis=_actVisibles(), todoSel=vis.some(_actElegible);
-  var h='<div class="act-cards" id="act-cards">'+_actCards(c)+'</div>'+
-    '<div class="sal2-pnl"><div class="sal2-fl"><div class="sal2-seg" role="group" aria-label="Filtrar">'+_actSegs(c).map(function(s){ return '<button class="'+(ACT.filtro===s[0]?'on':'')+'" aria-pressed="'+(ACT.filtro===s[0])+'" onclick="actFiltro(\''+s[0]+'\')">'+s[1]+' <span data-c="'+s[0]+'">'+s[2]+'</span></button>'; }).join('')+'</div>'+
-    '<div class="sal2-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar código de Tada…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></div>'+
+  var tono=function(k){ return (k==='apagar'||k==='falta')?' no':(k==='encender'||k==='hay')?' si':(k==='revisar')?' rv':''; };
+  var h='<section class="sal2-pnl act-tb2" id="act-tb2"><div class="act-seg" role="group" aria-label="Estado">'+_actSegs(c).map(function(sg){ return '<button type="button" class="act-chip'+tono(sg[0])+(ACT.filtro===sg[0]?' on':'')+'" aria-pressed="'+(ACT.filtro===sg[0])+'" onclick="actFiltro(\''+sg[0]+'\')">'+sg[1]+' <i data-c="'+sg[0]+'">'+sg[2]+'</i></button>'; }).join('')+'</div>'+
+    '<label class="act-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar código de Tada…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></label>'+
     _actFiltrosCM()+
-    '<span class="sal2-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
-    '<div class="act-sel" id="act-sel"><span id="act-sel-n"></span><button class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></div>'+
-    '<div class="act-nota">'+(ACT.filtro==='obs'?'<b>Productos obsoletos:</b> ya no se venden. No entran en las propuestas de apagar o encender ni en el resumen. Con «Restaurar» vuelven a la lista normal. Aplica a las tres sedes. ':'')+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando. ':'')+'Es una propuesta: apagas el código en Tada y lo marcas aquí con «Ya lo apagué». Queda guardado con quién y cuándo.</div>'+
+    '<span class="act-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
+    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
+    ((ACT.filtro==='obs'||c.hay||c.falta)?'<div class="act-nota">'+(ACT.filtro==='obs'?'<b>Productos obsoletos:</b> ya no se venden. No entran en las propuestas de apagar o encender. Con «Restaurar» vuelven a la lista normal. Aplica a las tres sedes. ':'')+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando.':'')+'</div>':'')+
     '<div class="act-tb"><div class="act-th"><span class="act-k">'+(todoSel?'<input type="checkbox" class="act-chk" id="act-all" aria-label="Seleccionar todos" onchange="actSelTodos(this.checked)">':'')+'</span><span>Código de Tada</span><span>'+(ACT.filtro==='obs'?'Detalle':'Componentes y stock')+'</span><span></span></div><div id="act-rows">';
   vis.slice(0,ACT.max).forEach(function(x){ h+=_actFilaHtml(x); });
   if(vis.length>ACT.max) h+='<div class="act-mas"><button class="btn btn-ghost btn-sm" onclick="actMas()">Mostrar más ('+(vis.length-ACT.max)+' restantes)</button></div>';
@@ -310,6 +330,7 @@ function _actFilaSync(id){
 }
 /* selección múltiple */
 function actSel(id,on){ if(on) ACT.sel[id]=true; else delete ACT.sel[id]; _actSelUi(); }
+function actSelCancelar(){ ACT.sel={}; Array.prototype.forEach.call(document.querySelectorAll('#act-rows .act-chk'),function(c){ c.checked=false; }); var all=document.getElementById('act-all'); if(all) all.checked=false; _actSelUi(); }
 function actSelTodos(on){ ACT.sel={}; if(on) _actVisibles().filter(_actElegible).forEach(function(x){ ACT.sel[x.r.id]=true; }); Array.prototype.forEach.call(document.querySelectorAll('#act-rows .act-chk'),function(c){ c.checked=!!on; }); _actSelUi(); }
 function _actSelUi(){
   var n=Object.keys(ACT.sel).length, bar=document.getElementById('act-sel'); if(!bar) return;
@@ -353,9 +374,9 @@ function _actCompHtml(c){
   return '<div class="act-cp '+(c.ok?'ok':'no')+'" title="SKU '+esc(c.sku)+' · stock '+c.units+' u. · pack de '+c.pk+' u. · el código pide '+c.factor+' u."><span class="n">'+esc(c.desc||c.bees||c.txt)+(tag?'<small>'+tag+'</small>':'')+'</span><span class="t"><i style="transform:scaleX('+f+')"></i></span><em>'+_actFmtP(c.packs)+' / '+c.need+' packs<small>'+c.units+' u. · pack de '+c.pk+'</small></em></div>';
 }
 function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.sel={}; ACT.max=120; _actLista(); }
-function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.querySelector('#act-lista .sal2-srch input'); if(i){ i.focus(); var n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }
+function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.querySelector('#act-lista .act-srch input'); if(i){ i.focus(); var n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }
 function actMas(){ ACT.max+=200; _actLista(); }
-function actIgnorar(on){ ACT.ign=!!on; _actGuardar('ign',ACT.ign); _actCalcular(); var sw=document.getElementById('act-sw'); if(sw) sw.setAttribute('aria-checked',ACT.ign?'true':'false'); _actLista(); _actFlash(); }
+function actIgnorar(on){ ACT.ign=!!on; _actGuardar('ign',ACT.ign); _actCalcular(); var sw=document.getElementById('act-sw'); if(sw) sw.setAttribute('aria-checked',ACT.ign?'true':'false'); _actResumenReglas(); _actLista(); _actFlash(); }
 
 /* ── cargar CSV / Excel ── */
 function _actCsv(txt){
@@ -521,7 +542,7 @@ function exportActivacion(){
 var ACT_VIVO_MS=15000;
 function _actOcupado(){
   var a=document.activeElement, mc=document.getElementById('modal-confirm');
-  return !!document.getElementById('act-mod')||(mc&&mc.style.display==='flex')||!!(a&&a.closest&&a.closest('#act-lista .sal2-srch'));
+  return !!document.getElementById('act-mod')||(mc&&mc.style.display==='flex')||!!(a&&a.closest&&a.closest('#act-lista .act-srch'));
 }
 function _actFirmaCat(l){ return (l||[]).map(function(r){ return r.id+':'+(r.on===null?'n':r.on?1:0)+(r.obs?'o':'')+(r.cuando||''); }).join('|'); }
 function _actFirmaStock(m){ return Object.keys(m).sort().map(function(k){ return k+':'+m[k].stock+':'+m[k].pk; }).join('|'); }
