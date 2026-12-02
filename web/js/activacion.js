@@ -98,7 +98,7 @@ function _actEvaluar(row){
     if(!c.sku){ sin++; return; }
     var s=ACT.stk[c.sku]; c.cat=s?s.cat:''; c.desc=s?s.desc:''; c.enStock=!!s;
     if(!s){ sin++; c.noStock=true; return; }   // el SKU del Maestro no existe en el stock de la sede (ej. «CAJA»): se revisa a mano
-    c.units=s?Math.max(0,s.stock):0; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk*100)/100; c.need=_actNeed(c.cat); c.ok=c.packs>=c.need&&c.units>=(c.factor||1);
+    c.units=s?Math.max(0,s.stock):0; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.need=_actNeed(c.cat); c.ok=c.packs>=c.need&&c.units>=(c.factor||1);
     if(!c.ok) falta.push(c);
   });
   var ok=!falta.length, on=row.on===true, accion;
