@@ -98,7 +98,7 @@ function _actEvaluar(row){
     if(!c.sku){ sin++; return; }
     var s=ACT.stk[c.sku]; c.cat=s?s.cat:''; c.desc=s?s.desc:''; c.enStock=!!s;
     if(!s){ sin++; c.noStock=true; return; }   // el SKU del Maestro no existe en el stock de la sede (ej. «CAJA»): se revisa a mano
-    c.units=s?Math.max(0,s.stock):0; c.packs=Math.floor(c.units/(c.factor||1)); c.need=_actNeed(c.cat); c.ok=c.packs>=c.need;
+    c.units=s?Math.max(0,s.stock):0; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk*100)/100; c.need=_actNeed(c.cat); c.ok=c.packs>=c.need&&c.units>=(c.factor||1);
     if(!c.ok) falta.push(c);
   });
   var ok=!falta.length, on=row.on===true, accion;
@@ -119,7 +119,7 @@ function loadActivacion(){
     if(!res.st||!res.st.ok){ errBox('activacion-root',(res.st&&res.st.error)||'No se pudo leer el stock','activacion'); return; }
     if(!res.bb||!res.bb.ok){ errBox('activacion-root',(res.bb&&res.bb.error)||'No se pudo leer el Maestro de Bees','activacion'); return; }
     ACT.stk={}; var cs={};
-    res.st.data.forEach(function(x){ ACT.stk[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', desc:x.desc||'' }; if(x.categoria) cs[x.categoria]=1; });
+    res.st.data.forEach(function(x){ ACT.stk[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', desc:x.desc||'', pk:Math.max(1,Number(x.packs)||1) }; if(x.categoria) cs[x.categoria]=1; });
     ACT.cats=Object.keys(cs).sort();
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
@@ -177,7 +177,7 @@ function _actTopHtml(){
   return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
       '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
       '<div class="act-bt">'+(n&&!ACT.incl?'<button type="button" class="btn btn-ghost btn-sm" onclick="actAgregarUno()">Agregar uno</button>':'')+'<label class="btn btn-primary btn-sm act-file">'+(n&&!ACT.incl?'Agregar productos':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></div></section>'+
-    '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rh"><div><h2>Cuándo dejar un código activo</h2><p>Todos sus componentes deben tener al menos estos packs (pack = stock del SKU ÷ unidades que pide el código).</p></div><span class="act-saved" id="act-saved" role="status">Guardado ✓</span></div>'+
+    '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rh"><div><h2>Cuándo dejar un código activo</h2><p>Todos sus componentes deben tener al menos estos packs completos (packs = stock ÷ unidades por pack del SKU, igual que en Stock actual).</p></div><span class="act-saved" id="act-saved" role="status">Guardado ✓</span></div>'+
       '<div class="act-main">'+
         '<div class="act-rule"><div class="n"><b>Cervezas</b><small>'+cc.cerv+' códigos</small></div>'+_actStepHtml('CERVEZAS',_actNeed('CERVEZAS'))+'</div>'+
         '<div class="act-rule"><div class="n"><b>Resto de categorías</b><small>'+cc.resto+' códigos</small></div>'+_actStepHtml('*',_actNeed('*'))+'</div>'+
@@ -308,13 +308,14 @@ function actMarcar(id,activo,deshacer,silencioso){
   }).withFailureHandler(function(e){ volver('No se pudo guardar: '+e.message); }).marcarTadaEstado(S.token,id,activo,!!deshacer);
 }
 function actDeshacer(id){ var r=ACT.tada.filter(function(x){ return x.id===id; })[0]; if(r) actMarcar(id,!r.on,true); }
-function _actCorto(c){ return (c.desc||c.bees||c.txt)+' ('+c.packs+' de '+c.need+' packs)'; }
+function _actFmtP(n){ n=Math.round(n*100)/100; return String(n); }
+function _actCorto(c){ return (c.desc||c.bees||c.txt)+' ('+c.units+' u. = '+_actFmtP(c.packs)+' de '+c.need+' packs)'; }
 function _actCompHtml(c){
   if(c.ign) return '<div class="act-cp ig"><span class="n">'+esc(c.txt)+'</span><em>'+(c.auto?'Regalo, ignorado':'Ignorado')+'</em></div>';
   if(!c.sku) return '<div class="act-cp sn"><span class="n">'+esc(c.txt)+'</span><em class="w">Sin SKU · Edita para asignarlo</em></div>';
   if(c.noStock) return '<div class="act-cp sn"><span class="n">'+esc(c.bees||c.txt)+'</span><em class="w">SKU '+esc(c.sku)+' fuera del stock · Edita</em></div>';
   var f=c.need>0?Math.min(c.packs/c.need,1):1, tag=c.tipo==='aprox'?'aprox.':c.tipo==='manual'?'manual':'';
-  return '<div class="act-cp '+(c.ok?'ok':'no')+'" title="SKU '+esc(c.sku)+' · stock '+c.units+' u. · pide '+c.factor+' u. por código"><span class="n">'+esc(c.desc||c.bees||c.txt)+(tag?'<small>'+tag+'</small>':'')+'</span><span class="t"><i style="transform:scaleX('+f+')"></i></span><em>'+c.packs+' / '+c.need+' packs</em></div>';
+  return '<div class="act-cp '+(c.ok?'ok':'no')+'" title="SKU '+esc(c.sku)+' · stock '+c.units+' u. · pack de '+c.pk+' u. · el código pide '+c.factor+' u."><span class="n">'+esc(c.desc||c.bees||c.txt)+(tag?'<small>'+tag+'</small>':'')+'</span><span class="t"><i style="transform:scaleX('+f+')"></i></span><em>'+_actFmtP(c.packs)+' / '+c.need+' packs<small>'+c.units+' u. · pack de '+c.pk+'</small></em></div>';
 }
 function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.sel={}; ACT.max=120; _actLista(); }
 function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.querySelector('#act-lista .sal2-srch input'); if(i){ i.focus(); var n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }
@@ -473,7 +474,7 @@ function exportActivacion(){
   var f=_actVisibles().filter(function(x){ return ACT.filtro!=='todos'||x.v.accion==='apagar'||x.v.accion==='encender'||x.v.accion==='revisar'||x.v.accion==='falta'; });
   _exportXLSX(['Código de Tada','Precio S/','En Tada','Propuesta','Motivo','Componentes'],f,function(x){
     var a=ACT_ACC[x.v.accion][0], mot=x.v.accion==='apagar'||x.v.accion==='ok_off'||x.v.accion==='falta'?x.v.falta.map(_actCorto).join(' | '):x.v.accion==='revisar'?x.v.sin+' componente(s) sin SKU':'';
-    return [x.r.d,x.r.p,x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado',a,mot,x.v.comps.map(function(c){ return c.ign?c.txt+' [ignorado]':(c.sku?(c.desc||c.bees||c.txt)+' (SKU '+c.sku+', '+c.packs+' packs)':c.txt+' [sin SKU]'); }).join(' + ')];
+    return [x.r.d,x.r.p,x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado',a,mot,x.v.comps.map(function(c){ return c.ign?c.txt+' [ignorado]':(c.sku?(c.desc||c.bees||c.txt)+' (SKU '+c.sku+', '+c.units+' u. = '+_actFmtP(c.packs)+' packs)':c.txt+' [sin SKU]'); }).join(' + ')];
   },'Activacion','activacion_codigos_tada');
 }
 

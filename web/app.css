@@ -5119,7 +5119,7 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .act-on{display:inline-block;font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--border2);color:var(--text3)}
 .act-on.si{color:#6FD6A0;border-color:#2d7a54}.act-on.nd{border-style:dashed}
 .act-cs{display:flex;flex-direction:column;gap:7px;min-width:0}
-.act-cp{display:grid;grid-template-columns:minmax(0,1fr) 88px 92px;gap:10px;align-items:center;font-size:12px;color:var(--text2)}
+.act-cp{display:grid;grid-template-columns:minmax(0,1fr) 88px 124px;gap:10px;align-items:center;font-size:12px;color:var(--text2)}
 .act-cp .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .act-cp .n small{margin-left:6px;color:var(--text3);font-size:10.5px}
 .act-cp .t{height:4px;border-radius:2px;background:var(--surface2,rgba(255,255,255,.08));overflow:hidden}
@@ -5195,3 +5195,4 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 @media (max-width:640px){.act-cat{grid-template-columns:minmax(0,1fr) auto}.act-cat small{display:none}}
 @media (prefers-reduced-motion:reduce){.act-saved,.act-step button,.act-sw,.act-sw::after,.act-dis,.act-dis svg{transition:none}.act-cats.on{animation:none}}
 .act-lk{display:flex;gap:14px;justify-content:flex-end}
+.act-cp em small{display:block;color:var(--text3);font-size:10.5px;line-height:1.3}
