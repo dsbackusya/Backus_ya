@@ -8,7 +8,7 @@
    · Regalos y accesorios se deciden a mano: se pueden ignorar, o agregar/cambiar componentes de cada código.
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
-var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.csv)
+var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
 var ACT={ incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_UMBRAL0={ 'CERVEZAS':4 };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
@@ -125,8 +125,8 @@ function loadActivacion(){
     ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.ign=!!_actLeer('ign',false);
     ACT.max=120; ACT.incl=false;
     if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
-      fetch('data/tada_inventario.csv').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.text(); })
-        .then(function(t){ ACT.tada=_actFilas(_actCsv(t)); ACT.ts=0; ACT.incl=true; })
+      fetch('data/tada_inventario.json').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.json(); })
+        .then(function(j){ ACT.tada=j.filas; ACT.ts=0; ACT.incl=true; if(j.fecha) ACT_LISTA_FECHA=j.fecha; })
         .catch(function(){ ACT.tada=null; })
         .then(function(){ _actCalcular(); renderActivacion(); });
       return;
