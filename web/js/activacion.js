@@ -9,8 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
-var ACT_UMBRAL0={ 'CERVEZAS':4 };
+var ACT={ catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -83,7 +82,7 @@ function _actPiezas(d){
   if(whole&&whole.tipo==='exacto') return [{ txt:d, m:whole }];
   return String(d).split(/\s\+\s/).map(function(p){ return { txt:p.trim(), m:_actBuscar(p) }; }).filter(function(p){ return p.txt; });
 }
-function _actNeed(cat){ var v=ACT.umbral[cat]; if(v===undefined||v===null||v==='') v=ACT_UMBRAL0[cat]; if(v===undefined) v=1; return Math.max(0,Number(v)||0); }
+function _actNeed(cat){ var v=ACT.umbral[cat]; if(v===undefined||v===null||v===''){ v=(cat==='CERVEZAS')?4:((cat!=='*'&&ACT.umbral['*']!==undefined)?ACT.umbral['*']:1); } return Math.max(0,Number(v)||0); }
 function _actEvaluar(row){
   var ov=ACT.ov[_actNorm(row.d)]||{}, oc=ov.c||{}, comps=[], falta=[], sin=0;
   _actPiezas(row.d).forEach(function(p){
@@ -153,25 +152,63 @@ function _actVisibles(){
     if(f==='sin'&&(a!=='ok_on'&&a!=='ok_off')) return false;
     if(q&&_actNorm(x.r.d).indexOf(q)<0) return false; return true; });
 }
+/* ── parte superior: estado de la lista y reglas ── */
+function _actHoyLima(){ return new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'}); }
+function _actDiasDesde(iso){ var a=Date.parse(String(iso||'').slice(0,10)+'T00:00:00Z'), b=Date.parse(_actHoyLima()+'T00:00:00Z'); return isNaN(a)?null:Math.max(0,Math.round((b-a)/86400000)); }
+/* cuántos códigos usan cada categoría (por sus componentes ya resueltos) */
+function _actCatCuentas(){
+  var cat={}, cerv=0;
+  ACT.ev.forEach(function(x){ var s={}; x.v.comps.forEach(function(c){ if(!c.ign&&c.sku&&!c.noStock&&c.cat) s[c.cat]=1; }); Object.keys(s).forEach(function(k){ cat[k]=(cat[k]||0)+1; }); if(s['CERVEZAS']) cerv++; });
+  return { cat:cat, cerv:cerv, resto:ACT.ev.length-cerv };
+}
+function _actRegalosN(){
+  var u={}; ACT.ev.forEach(function(x){ x.v.comps.forEach(function(c){ if(c.auto||(!c.sku&&!c.ign&&ACT_REGALO.test(c.txt))) u[_actNorm(c.txt)]=1; }); }); return Object.keys(u).length;
+}
+function _actStepHtml(k,v,sm){ return '<div class="act-step'+(sm?' sm':'')+'" data-k="'+esc(k)+'"><button type="button" aria-label="Menos" onclick="actStep(this,-1)">−</button><output>'+v+'</output><button type="button" aria-label="Más" onclick="actStep(this,1)">+</button></div>'; }
+function _actFrescura(){
+  if(ACT.incl) return '<span class="act-fresh viejo">Lista incluida en la app</span>';
+  var d=_actDiasDesde(ACT.fechaDb); if(d===null) return '';
+  if(d>7) return '<span class="act-fresh viejo">Hace '+d+' días · conviene actualizar</span>';
+  return '<span class="act-fresh">'+(d===0?'Al día · extraída hoy':'Al día · hace '+d+(d===1?' día':' días'))+'</span>';
+}
+function _actTopHtml(){
+  var tienda=_actSede(), n=ACT.tada?ACT.tada.length:0, cc=_actCatCuentas();
+  var act=n?ACT.tada.filter(function(r){ return r.on===true; }).length:0, apa=n?ACT.tada.filter(function(r){ return r.on===false; }).length:0, sd=n-act-apa;
+  var fecha=ACT.incl?ACT_LISTA_FECHA:_actFechaLinda(ACT.fechaDb);
+  var meta=n?'<span><em>'+n+'</em> códigos</span>'+(sd===n?'<span>Estado en Tada: sin dato</span>':'<span><em>'+act+'</em> activos en Tada</span><span><em>'+apa+'</em> apagados</span>')+(fecha?'<span>Extraída el '+esc(fecha)+'</span>':''):'<span>Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».</span>';
+  var otras=Object.keys(cc.cat).filter(function(k){ return k!=='CERVEZAS'; }).sort(function(a,b){ return cc.cat[b]-cc.cat[a]; });
+  var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; return '<div class="act-cat"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small>'+_actStepHtml(k,_actNeed(k),true)+'</div>'; }).join('');
+  var reg=_actRegalosN();
+  return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
+      '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+' '+(n?_actFrescura():'')+'</div><div class="act-meta">'+meta+'</div></div>'+
+      '<label class="btn btn-primary btn-sm act-file">'+(n?(ACT.incl?'Subir lista más reciente':'Cambiar lista'):'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></section>'+
+    '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rh"><div><h2>Cuándo dejar un código activo</h2><p>Todos sus componentes deben tener al menos estos packs (pack = stock del SKU ÷ unidades que pide el código).</p></div><span class="act-saved" id="act-saved" role="status">Guardado ✓</span></div>'+
+      '<div class="act-main">'+
+        '<div class="act-rule"><div class="n"><b>Cervezas</b><small>'+cc.cerv+' códigos</small></div>'+_actStepHtml('CERVEZAS',_actNeed('CERVEZAS'))+'</div>'+
+        '<div class="act-rule"><div class="n"><b>Resto de categorías</b><small>'+cc.resto+' códigos</small></div>'+_actStepHtml('*',_actNeed('*'))+'</div>'+
+        '<div class="act-rule g"><div class="n"><b>Ignorar regalos sin SKU</b><small>Polo, vasos, shaker, cooler… · '+(reg?'afectaría a '+reg+(reg===1?' componente':' componentes'):'ninguno por ahora')+'</small></div><button type="button" class="act-sw" id="act-sw" role="switch" aria-checked="'+(ACT.ign?'true':'false')+'" aria-label="Ignorar regalos y accesorios sin SKU" onclick="actIgnorar(this.getAttribute(\'aria-checked\')!==\'true\')"></button></div>'+
+        (otras.length?'<button type="button" class="act-dis" id="act-dis" aria-expanded="'+(ACT.catAbierto?'true':'false')+'" aria-controls="act-cats" onclick="actCats()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>Por categoría <span>· '+otras.length+' más</span></button>':'')+
+      '</div>'+
+      '<div class="act-cats'+(ACT.catAbierto?' on':'')+'" id="act-cats">'+filas+'</div></section>';
+}
 function renderActivacion(){
   var root=document.getElementById('activacion-root'); if(!root) return;
-  var tienda=_actSede(), n=ACT.tada?ACT.tada.length:0;
-  var fecha=ACT.ts?new Date(ACT.ts).toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'';
-  var cats=ACT.cats.map(function(c){ return '<label class="act-um"><span>'+esc(c)+'</span><input type="number" min="0" step="1" inputmode="numeric" value="'+_actNeed(c)+'" onchange="actUmbral(this.dataset.c,this.value)" data-c="'+esc(c)+'" aria-label="Packs mínimos de '+esc(c)+'"></label>'; }).join('');
-  root.innerHTML=
-   '<div class="act-wrap">'+
-    '<div class="act-top">'+
-      '<div class="sal2-pnl act-box"><div class="act-h">Lista de Tada</div>'+
-        '<p class="act-p">'+(n?'<b>'+n+' códigos</b> · '+(ACT.incl?'lista incluida en la app (extraída el '+ACT_LISTA_FECHA+'). Sube una nueva para actualizar el estado de Tada.':'guardados en Supabase'+(ACT.fechaDb?' · extraídos el '+_actFechaLinda(ACT.fechaDb):'')+' · tienda '+esc(tienda)):'Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».')+'</p>'+
-        '<div class="act-bt"><label class="btn btn-primary btn-sm act-file">'+(n?(ACT.incl?'Subir lista más reciente':'Cambiar lista'):'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label>'+''+'</div></div>'+
-      '<div class="sal2-pnl act-box"><div class="act-h">Packs mínimos para dejar activo un código</div>'+
-        '<p class="act-p">Un código queda activo si <b>todos</b> sus componentes tienen al menos esa cantidad de packs. Packs = stock del SKU ÷ unidades que pide el código.</p>'+
-        '<div class="act-ums">'+cats+'</div>'+
-        '<label class="act-chkl"><input type="checkbox" '+(ACT.ign?'checked':'')+' onchange="actIgnorar(this.checked)"> Ignorar regalos y accesorios sin SKU (gratis, polo, vasos, shaker, dados, cooler, bolso, abanico…)</label></div>'+
-    '</div>'+
-    '<div id="act-lista"></div>'+
-   '</div>';
+  root.innerHTML='<div class="act-wrap">'+_actTopHtml()+'<div id="act-lista"></div></div>';
   _actLista();
+}
+function _actFlash(){ var e=document.getElementById('act-saved'); if(!e) return; e.classList.add('on'); clearTimeout(ACT._ft); ACT._ft=setTimeout(function(){ e.classList.remove('on'); },1400); }
+/* − / + de las reglas: guarda en este navegador y recalcula sin redibujar la parte superior */
+function actStep(btn,d){
+  var st=btn.closest('.act-step'), k=st.getAttribute('data-k'), out=st.querySelector('output');
+  var v=Math.max(0,Math.min(99,(parseInt(out.textContent,10)||0)+d)); out.textContent=v;
+  ACT.umbral[k]=v; _actGuardar('umbral',ACT.umbral); _actCalcular();
+  if(k==='*'){ Array.prototype.forEach.call(document.querySelectorAll('.act-cat .act-step'),function(s){ var c=s.getAttribute('data-k'); if(ACT.umbral[c]===undefined) s.querySelector('output').textContent=v; }); }
+  _actLista(); _actFlash();
+}
+function actCats(){
+  ACT.catAbierto=!ACT.catAbierto;
+  var b=document.getElementById('act-dis'), c=document.getElementById('act-cats');
+  if(b) b.setAttribute('aria-expanded',ACT.catAbierto?'true':'false'); if(c) c.classList.toggle('on',ACT.catAbierto);
 }
 function _actRiel(x){ var a=x.v.accion; if(x.r.id!==undefined&&ACT.recien[x.r.id]) return 'ok'; if(a==='apagar'||a==='falta') return 'no'; if(a==='encender'||a==='hay') return 'si'; if(a==='revisar') return 'rv'; return 'nd'; }
 function _actPillHtml(x){ var n=x.r.on===null||x.r.on===undefined; return '<span class="act-on '+(n?'nd':x.r.on?'si':'no')+'">'+(n?'Sin dato':x.r.on?'Activo en Tada':'Apagado en Tada')+'</span>'; }
@@ -278,8 +315,7 @@ function _actCompHtml(c){
 function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.sel={}; ACT.max=120; _actLista(); }
 function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.querySelector('#act-lista .sal2-srch input'); if(i){ i.focus(); var n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }
 function actMas(){ ACT.max+=200; _actLista(); }
-function actUmbral(cat,v){ ACT.umbral[cat]=Math.max(0,parseInt(v,10)||0); _actGuardar('umbral',ACT.umbral); _actCalcular(); _actLista(); showToast('Mínimo de '+cat+': '+ACT.umbral[cat]+' packs','ok'); }
-function actIgnorar(on){ ACT.ign=!!on; _actGuardar('ign',ACT.ign); _actCalcular(); _actLista(); }
+function actIgnorar(on){ ACT.ign=!!on; _actGuardar('ign',ACT.ign); _actCalcular(); var sw=document.getElementById('act-sw'); if(sw) sw.setAttribute('aria-checked',ACT.ign?'true':'false'); _actLista(); _actFlash(); }
 
 /* ── cargar CSV / Excel ── */
 function _actCsv(txt){
