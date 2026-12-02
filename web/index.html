@@ -124,9 +124,19 @@ window.addEventListener('load', function(){
         <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></span><span class="sb-item-label">Precios y SAP</span>
       </button>
       <div class="sb-section sb-store-only">Inventario</div>
-      <button class="sb-item active sb-store-only" id="nav-stock" data-tip="Stock" onclick="navTo('stock',this)">
-        <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"/></svg></span><span class="sb-item-label">Stock</span>
-      </button>
+      <div class="sb-grp open has-active sb-store-only" id="sb-grp-stock">
+        <button class="sb-item sb-grp-hd" id="nav-stock-grp" data-tip="Stock" aria-expanded="true" onclick="toggleSbGrpStock()">
+          <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"/></svg></span><span class="sb-item-label">Stock</span><span class="sb-chev"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+        </button>
+        <div class="sb-sub">
+          <button class="sb-item sb-subitem active" id="nav-stock" data-tip="Stock actual" onclick="navTo('stock',this)">
+            <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"/></svg></span><span class="sb-item-label">Stock actual</span>
+          </button>
+          <button class="sb-item sb-subitem" id="nav-activacion" data-tip="Stock · Activación de códigos" onclick="navTo('activacion',this)">
+            <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="2.5"/></svg></span><span class="sb-item-label">Activación de códigos</span>
+          </button>
+        </div>
+      </div>
       <button class="sb-item sb-store-only" id="nav-entradas" data-tip="Entradas" onclick="navTo('entradas',this)">
         <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></span><span class="sb-item-label">Entradas</span>
       </button>
@@ -239,6 +249,11 @@ window.addEventListener('load', function(){
       <!-- DOCUMENTOS DE DESPACHO -->
       <div id="p-documentos" class="page">
         <div id="documentos-root"><div class="loading ld"><div class="ld-ring"></div><div class="ld-txt">Cargando documentos<span class="ld-dots"></span></div></div></div>
+      </div>
+
+      <!-- ACTIVACIÓN DE CÓDIGOS (Tada) -->
+      <div id="p-activacion" class="page">
+        <div id="activacion-root"><div class="loading ld"><div class="ld-ring"></div><div class="ld-txt">Cargando activación de códigos<span class="ld-dots"></span></div></div></div>
       </div>
 
       <!-- MAESTRO CONTEO (MCONTEO) -->
@@ -781,6 +796,7 @@ window.addEventListener('load', function(){
 <script src="js/editar-sku.js"></script>
 <script src="envases.js"></script>
 <script src="documentos.js"></script>
+<script src="js/activacion.js"></script>
 <script src="js/recordatorio.js"></script>
 <script src="js/arranque.js"></script>
 

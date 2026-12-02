@@ -5077,3 +5077,57 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
   .rec-toca .rec-b2{display:none}
   .rec-b{height:36px;min-width:44px}
 }
+
+/* ── Activación de códigos de Tada (submenú de Stock) ── */
+.act-wrap{display:flex;flex-direction:column;gap:14px}
+.act-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.act-box{padding:16px 18px}
+.act-h{font:600 14px 'Inter',sans-serif;color:var(--text);margin-bottom:6px}
+.act-p{margin:0 0 10px;font-size:12.5px;line-height:1.5;color:var(--text3)}
+.act-bt{display:flex;gap:8px;flex-wrap:wrap}
+.act-ums{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:8px;margin-bottom:10px}
+.act-um{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--text2);background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:5px 8px}
+.act-um input{width:54px;background:transparent;border:1px solid var(--border2);border-radius:6px;color:var(--text);padding:5px 6px;font:500 12px var(--font-mono);text-align:right}
+.act-chk{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--text2);line-height:1.4;cursor:pointer}
+.act-nota{font-size:12px;color:var(--text3);margin:0 0 10px;line-height:1.5}
+.act-tb{display:flex;flex-direction:column;border-top:1px solid var(--border)}
+.act-th,.act-r{display:grid;grid-template-columns:minmax(200px,1.3fr) 84px minmax(260px,2fr) 170px 76px;gap:12px;align-items:start;padding:10px 6px}
+.act-th{font:600 10.5px 'Inter',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--text3)}
+.act-r{border-top:1px solid var(--border);font-size:13px}
+.act-d{color:var(--text);font-weight:500;line-height:1.35;word-break:break-word}
+.act-d small{display:block;color:var(--text3);font-weight:400;margin-top:2px}
+.act-on{display:inline-block;font-size:11px;padding:3px 9px;border-radius:999px;border:1px solid var(--border2)}
+.act-on.si{color:#6FD6A0;border-color:#2d7a54;background:#10261c}
+.act-on.no{color:var(--text3)}
+.act-cs{display:flex;flex-direction:column;gap:6px}
+.act-cp{border-left:3px solid var(--border2);padding:2px 0 2px 8px;font-size:12px;line-height:1.35}
+.act-cp b{display:block;color:var(--text2);font-weight:500}
+.act-cp span{color:var(--text3)}
+.act-cp.ok{border-left-color:#2d7a54}
+.act-cp.no{border-left-color:#CC7A83}.act-cp.no span{color:#e3a1a8}
+.act-cp.sn{border-left-color:#F0B955}.act-cp.sn span{color:#f5d596}
+.act-cp.ig{opacity:.6}
+.act-a{display:inline-block;font:600 11px 'Inter',sans-serif;padding:4px 10px;border-radius:999px;border:1px solid}
+.act-a.a-no{color:#f0a3ab;background:#3a1a1e;border-color:#7a3a42}
+.act-a.a-si{color:#6FD6A0;background:#10261c;border-color:#2d7a54}
+.act-a.a-rv{color:#F0B955;background:#33270f;border-color:#a8741f}
+.act-a.a-ok{color:var(--text3);border-color:var(--border2)}
+.act-mot{display:block;margin-top:5px;font-size:11.5px;line-height:1.35;color:var(--text3)}
+.act-mas{padding:14px;text-align:center}
+.act-mod{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.6)}
+.act-mb{width:100%;max-width:640px;max-height:90vh;overflow:auto;padding:20px;border-radius:16px;background:var(--surface2,#222);color:var(--text,#fff);border:1px solid var(--border2,#444)}
+.act-mb h3{margin:0 0 4px;font:600 16px 'Inter',sans-serif}
+.act-ed{display:grid;grid-template-columns:1fr 120px 90px auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--border)}
+.act-ed-t{grid-column:1/-1;font-size:13px;color:var(--text2)}.act-ed-t small{display:block;color:var(--text3)}
+.act-ed label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--text3)}
+.act-ed-i{flex-direction:row!important;align-items:center;gap:6px!important;padding-bottom:8px}
+@media (max-width:1100px){
+  .act-th{display:none}
+  .act-r{grid-template-columns:auto 1fr auto;gap:8px 12px;align-items:center}
+  .act-r>.act-d{grid-column:1/-1}
+  .act-r>.act-cs{grid-column:1/-1;order:3}
+}
+@media (max-width:900px){ .act-ed{grid-template-columns:1fr 1fr} }
+.act-sug{grid-column:1/-1;font-size:11.5px;color:var(--text3);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.act-sg{background:var(--surface);border:1px solid var(--border2);color:var(--text2);border-radius:8px;padding:4px 8px;font:12px 'Inter',sans-serif;cursor:pointer;text-align:left}
+.act-sg:hover{border-color:var(--accent);color:var(--text)}

@@ -161,7 +161,7 @@ var _STOCK_ESTADO_FILTRO = ''; // '', 'con', 'sin', 'neg'
 
 
 /* ── LOADER — anillo lavanda + texto (único para todas las pantallas) ── */
-var _LD_NOM={dashboard:'dashboard',stock:'stock',entradas:'entradas',salidas:'salidas',mt:'mermas y traslados',cancelados:'cancelados',maestro:'maestro',precios:'precios y SAP',mconteo:'maestro de conteo',conteo:'conteo',envases:'envases',documentos:'documentos',validacion:'validación'};
+var _LD_NOM={dashboard:'dashboard',stock:'stock',entradas:'entradas',salidas:'salidas',mt:'mermas y traslados',cancelados:'cancelados',maestro:'maestro',precios:'precios y SAP',mconteo:'maestro de conteo',conteo:'conteo',envases:'envases',documentos:'documentos',validacion:'validación',activacion:'activación de códigos'};
 function LD(txt){
   return '<div class="loading ld"><div class="ld-ring"></div><div class="ld-txt">'+esc(txt)+'<span class="ld-dots"></span></div></div>';
 }
@@ -335,7 +335,7 @@ function initApp(){
 /* ── AUTO-RESTORE SESSION ON LOAD ── */
 
 /* NAV state — declarado ANTES del auto-restore para evitar undefined si GAS responde rápido */
-var PAGE_TITLES={'dashboard':'Dashboard','stock':'Stock Actual','entradas':'Entradas','salidas':'Salidas','mt':'Mermas & Traslados','cancelados':'Pedidos Cancelados','maestro':'Maestro de Productos (Bees)','precios':'Maestro · Precios y SAP','mconteo':'Maestro de Conteo','conteo':'Conteo de Inventario','envases':'Control de Envases','documentos':'Documentos de despacho','validacion':'Validación de Inventario'};
+var PAGE_TITLES={'dashboard':'Dashboard','stock':'Stock Actual','entradas':'Entradas','salidas':'Salidas','mt':'Mermas & Traslados','cancelados':'Pedidos Cancelados','maestro':'Maestro de Productos (Bees)','precios':'Maestro · Precios y SAP','mconteo':'Maestro de Conteo','conteo':'Conteo de Inventario','envases':'Control de Envases','documentos':'Documentos de despacho','validacion':'Validación de Inventario','activacion':'Activación de códigos'};
 var PAGE_LOADED={dashboard:false,stock:false,entradas:false,salidas:false,mt:false,cancelados:false,maestro:false,precios:false,mconteo:false,conteo:false,envases:false,documentos:false,validacion:false,oc:false};
 
 
@@ -344,7 +344,7 @@ var CURRENT_PAGE = '';
 function navTo(name,btn){
   CURRENT_PAGE = name;
   document.body.classList.toggle('pg-stock', name==='stock');
-  ['dashboard','stock','entradas','salidas','mt','cancelados','maestro','precios','mconteo','conteo','envases','documentos','validacion'].forEach(function(n){
+  ['dashboard','stock','entradas','salidas','mt','cancelados','maestro','precios','mconteo','conteo','envases','documentos','validacion','activacion'].forEach(function(n){
     document.getElementById('p-'+n).classList.remove('active');
     document.getElementById('nav-'+n).classList.remove('active');
   });
@@ -353,6 +353,9 @@ function navTo(name,btn){
   // Maestro es un grupo: se abre y se resalta cuando se entra a Conteo o Bees
   var enMaestro=(name==='maestro'||name==='mconteo'||name==='precios');
   var _ps=document.getElementById('nav-precios-s'); if(_ps) _ps.classList.toggle('active',name==='precios');
+  var enStockGrp=(name==='stock'||name==='activacion');
+  var g2=document.getElementById('sb-grp-stock');
+  if(g2){ g2.classList.toggle('has-active',enStockGrp); if(enStockGrp&&typeof _setSbGrpStock==='function') _setSbGrpStock(true); }
   var grp=document.getElementById('sb-grp-maestro');
   if(grp){
     grp.classList.toggle('has-active',enMaestro);
@@ -416,6 +419,8 @@ function renderTopbarActions(name){
     el.innerHTML=btnRefresh;
   } else if(name==='validacion'){
     el.innerHTML='<button class="btn btn-ghost btn-sm tb-btn-icon" title="Actualizar" onclick="correrValidacion(true)">'+icoRefresh+'<span class="tb-btn-label"> Actualizar</span></button>'; // Exportar vive en el panel de filtros
+  } else if(name==='activacion'){
+    el.innerHTML=btnExport+btnRefresh;
   } else { el.innerHTML=''; }
 }
 // Capitaliza nombres de página para construir el handler "export<Page>()".
@@ -491,4 +496,5 @@ function loadPage(name){
   if(name==='envases')    loadEnvases();
   if(name==='documentos') loadDocumentos();
   if(name==='validacion') initValidacion();
+  if(name==='activacion') loadActivacion();
 }
