@@ -8,7 +8,8 @@
    · Regalos y accesorios se deciden a mano: se pueden ignorar, o agregar/cambiar componentes de cada código.
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
-var ACT={ tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.csv)
+var ACT={ incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_UMBRAL0={ 'CERVEZAS':4 };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
@@ -122,7 +123,15 @@ function loadActivacion(){
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=_actLeer('lista',null); ACT.ts=_actLeer('ts',0);
     ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.ign=!!_actLeer('ign',false);
-    ACT.max=120; _actCalcular(); renderActivacion();
+    ACT.max=120; ACT.incl=false;
+    if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
+      fetch('data/tada_inventario.csv').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.text(); })
+        .then(function(t){ ACT.tada=_actFilas(_actCsv(t)); ACT.ts=0; ACT.incl=true; })
+        .catch(function(){ ACT.tada=null; })
+        .then(function(){ _actCalcular(); renderActivacion(); });
+      return;
+    }
+    _actCalcular(); renderActivacion();
   };
   google.script.run.withSuccessHandler(function(r){ res.st=r; listo(); }).withFailureHandler(function(e){ res.st={ ok:false, error:e.message }; listo(); }).getStock(S.token);
   google.script.run.withSuccessHandler(function(r){ res.bb=r; listo(); }).withFailureHandler(function(e){ res.bb={ ok:false, error:e.message }; listo(); }).getMaestroMBEES(S.token);
@@ -148,8 +157,8 @@ function renderActivacion(){
    '<div class="act-wrap">'+
     '<div class="act-top">'+
       '<div class="sal2-pnl act-box"><div class="act-h">Lista de Tada</div>'+
-        '<p class="act-p">'+(n?'<b>'+n+' códigos</b> cargados'+(fecha?' · '+fecha:'')+' · tienda '+esc(tienda):'Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».')+'</p>'+
-        '<div class="act-bt"><label class="btn btn-primary btn-sm act-file">'+(n?'Cambiar lista':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label>'+(n?'<button class="btn btn-ghost btn-sm" onclick="actQuitarLista()">Quitar lista</button>':'')+'</div></div>'+
+        '<p class="act-p">'+(n?'<b>'+n+' códigos</b> · '+(ACT.incl?'lista incluida en la app (extraída el '+ACT_LISTA_FECHA+'). Sube una nueva para actualizar el estado de Tada.':'cargados'+(fecha?' · '+fecha:'')+' · tienda '+esc(tienda)):'Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».')+'</p>'+
+        '<div class="act-bt"><label class="btn btn-primary btn-sm act-file">'+(n?(ACT.incl?'Subir lista más reciente':'Cambiar lista'):'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label>'+(n&&!ACT.incl?'<button class="btn btn-ghost btn-sm" onclick="actQuitarLista()">Volver a la lista incluida</button>':'')+'</div></div>'+
       '<div class="sal2-pnl act-box"><div class="act-h">Packs mínimos para dejar activo un código</div>'+
         '<p class="act-p">Un código queda activo si <b>todos</b> sus componentes tienen al menos esa cantidad de packs. Packs = stock del SKU ÷ unidades que pide el código.</p>'+
         '<div class="act-ums">'+cats+'</div>'+
@@ -197,7 +206,7 @@ function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.queryS
 function actMas(){ ACT.max+=200; _actLista(); }
 function actUmbral(cat,v){ ACT.umbral[cat]=Math.max(0,parseInt(v,10)||0); _actGuardar('umbral',ACT.umbral); _actCalcular(); _actLista(); showToast('Mínimo de '+cat+': '+ACT.umbral[cat]+' packs','ok'); }
 function actIgnorar(on){ ACT.ign=!!on; _actGuardar('ign',ACT.ign); _actCalcular(); _actLista(); }
-function actQuitarLista(){ _confirmDialog('Quitar lista de Tada','Se borra la lista cargada en este navegador. Las ediciones manuales de componentes se conservan.',function(){ ACT.tada=null; try{ localStorage.removeItem(_actKey('lista')); localStorage.removeItem(_actKey('ts')); }catch(e){} _actCalcular(); renderActivacion(); },'Quitar'); }
+function actQuitarLista(){ _confirmDialog('Volver a la lista incluida','Se descarta la lista que subiste en este navegador y se usa la que viene incluida en la app. Las ediciones manuales de componentes se conservan.',function(){ try{ localStorage.removeItem(_actKey('lista')); localStorage.removeItem(_actKey('ts')); }catch(e){} reloadPage('activacion'); },'Volver'); }
 
 /* ── cargar CSV / Excel ── */
 function _actCsv(txt){
@@ -231,7 +240,7 @@ function actCargar(file){
   var fin=function(rows){
     try{
       var f=_actFilas(rows); if(!f.length) throw new Error('El archivo no tiene filas.');
-      ACT.tada=f; ACT.ts=Date.now();
+      ACT.tada=f; ACT.ts=Date.now(); ACT.incl=false;
       var ok=_actGuardar('lista',f); _actGuardar('ts',ACT.ts);
       _actCalcular(); ACT.filtro='todos'; ACT.max=120; renderActivacion();
       showToast(f.length+' códigos cargados'+(ok?'':' (no se pudo guardar en el navegador: al recargar habrá que subirla otra vez)'),ok?'ok':'err');
