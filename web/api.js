@@ -1058,6 +1058,26 @@
     return { ok: true, data: filas.map(mapConteo), rango: r };
   });
 
+  // Estado del conteo de hoy por sede (lineas, ultima hora y quienes contaron). Una tienda ve solo su sede; admin e invitado ven todas.
+  API.getConteoHoySedes = guard(async function (p) {
+    var hoy = hoyISO(), sedes = await cargarSedes();
+    if (p.rol === 'store') sedes = sedes.filter(function (s) { return s.id === p.sede_id; });
+    var filas = await todas(function () {
+      return filtroSede(sb.from('conteos').select('sede_id,hora,created_by').eq('fecha', hoy), p).order('id');
+    });
+    var por = {};
+    filas.forEach(function (r) {
+      var o = por[r.sede_id] || (por[r.sede_id] = { lineas: 0, ultima: '', usuarios: {} });
+      o.lineas++;
+      var h = fmtHora(r.hora); if (h && h > o.ultima) o.ultima = h;
+      if (r.created_by) o.usuarios[r.created_by] = true;
+    });
+    return { ok: true, hoy: hoy, sedes: sedes.map(function (s) {
+      var o = por[s.id];
+      return { id: s.id, nombre: s.nombre, lineas: o ? o.lineas : 0, ultima: o ? o.ultima : '', usuarios: o ? Object.keys(o.usuarios) : [] };
+    }) };
+  });
+
   API.registrarConteo = guard(async function (p, filas) {
     var sede = exigirSede(p, null);
     var fecha = hoyISO(), hora = horaAhora();

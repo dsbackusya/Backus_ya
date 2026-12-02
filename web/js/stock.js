@@ -32,6 +32,11 @@ function loadDashboard(){
     .withSuccessHandler(function(r){ res.sal=r; listo(); })
     .withFailureHandler(function(){ res.sal=null; listo(); })
     .getDashboardSalidas(S.token);
+  // Admin e invitado: detalle del conteo de hoy por sede (líneas, última hora y quién contó); la tienda solo ve Registrado / Sin conteo
+  if(S.rol!=='store') google.script.run
+    .withSuccessHandler(function(r){ if(t!==REQ_TOKEN.dashboard) return; DASH.cnt=(r&&r.ok)?r.sedes:null; if(document.getElementById('db-sedes3')) dashSedes3(); })
+    .withFailureHandler(function(){})
+    .getConteoHoySedes(S.token);
 }
 
 function _dashDias(fechaISO, hoyISO){
@@ -148,7 +153,7 @@ function dashSedes3(){
     var oc=m.ocs.filter(function(o){return o.sede===x.nombre;}), pen=oc.filter(function(o){return o.col!=='r';}).length, ven=oc.filter(function(o){return o.col==='v';}).length;
     var al=m.alertas.filter(function(y){return y.sede===x.nombre;}), crit=al.filter(function(y){return y.sev==='rd';}).length, avi=al.filter(function(y){return y.sev==='am';}).length;
     var est=crit?['rd',crit+(crit===1?' crítica':' críticas')]:avi?['am',avi+(avi===1?' aviso':' avisos')]:['ok','Todo en orden'];
-    var r=ret[x.id]||[0,0], c=cancHoy[x.id]||0, cn=!!m.conteo[x.id];
+    var r=ret[x.id]||[0,0], c=cancHoy[x.id]||0, dc=(DASH.cnt||[]).filter(function(y){return y.id===x.id;})[0], cn=dc?dc.lineas>0:!!m.conteo[x.id];
     return '<button class="sal2-card db-sc db-k" data-s="'+esc(x.nombre)+'" onclick="dashSede(DASH.sede?\'\':this.dataset.s)" aria-label="'+(DASH.sede?'Ver todas las sedes':'Ver solo la sede '+esc(x.nombre))+'" style="animation-delay:'+(i*45)+'ms'+an+'">'+
       '<div class="hd"><span class="nm">'+esc(x.nombre)+'</span><span class="db-st '+est[0]+'"><i></i>'+est[1]+'</span></div>'+
       '<div class="big"><b>'+fmt(d[0])+'</b><span>pedidos hoy · ayer '+fmt(a[0])+'</span></div>'+
@@ -157,7 +162,7 @@ function dashSedes3(){
         '<dt>Retornables por confirmar</dt><dd class="'+(r[0]?'':'ok')+'">'+r[0]+' de '+r[1]+'</dd>'+
         '<dt>Cancelados hoy</dt><dd class="'+(c?'':'mut')+'">'+c+'</dd>'+
         '<dt>OC pendientes</dt><dd>'+pen+(ven?' · <span style="color:#FF8A9B">'+ven+(ven===1?' vencida':' vencidas')+'</span>':'')+'</dd>'+
-        '<dt>Conteo de hoy</dt><dd class="'+(cn?'ok':'neg')+'">'+(cn?'Registrado':'Sin conteo')+'</dd></dl>'+
+        '<dt>Conteo de hoy</dt><dd class="'+(cn?'ok':'neg')+'"'+(dc&&dc.usuarios.length?' title="'+esc('Contó: '+dc.usuarios.join(', '))+'"':'')+'>'+(cn?'Registrado'+(dc?' · '+fmt(dc.lineas)+(dc.lineas===1?' línea':' líneas')+(dc.ultima?' · '+dc.ultima:''):''):'Sin conteo')+'</dd></dl>'+
       '<div class="go">'+(DASH.sede?'Ver todas las sedes ←':'Ver solo '+esc(x.nombre)+' →')+'</div></button>';
   }).join('')+'</div>';
 }
