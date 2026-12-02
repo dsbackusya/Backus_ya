@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_UMBRAL0={ 'CERVEZAS':4 };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
@@ -173,67 +173,109 @@ function renderActivacion(){
    '</div>';
   _actLista();
 }
-function _actLista(){
-  var el=document.getElementById('act-lista'); if(!el) return;
-  if(!ACT.tada||!ACT.tada.length){ el.innerHTML='<div class="empty"><div style="font-size:14px;font-weight:600;color:var(--text2)">Carga la lista de Tada para empezar</div><div style="font-size:13px;color:var(--text3);max-width:420px;text-align:center">Descarga el inventario de Tada Delivery a CSV y súbelo aquí. Luego verás qué códigos conviene apagar o encender según tu stock.</div></div>'; return; }
-  var c=_actConteos(), vis=_actVisibles(), seg=[['todos','Todos',c.todos]];
+function _actRiel(x){ var a=x.v.accion; if(x.r.id!==undefined&&ACT.recien[x.r.id]) return 'ok'; if(a==='apagar'||a==='falta') return 'no'; if(a==='encender'||a==='hay') return 'si'; if(a==='revisar') return 'rv'; return 'nd'; }
+function _actPillHtml(x){ var n=x.r.on===null||x.r.on===undefined; return '<span class="act-on '+(n?'nd':x.r.on?'si':'no')+'">'+(n?'Sin dato':x.r.on?'Activo en Tada':'Apagado en Tada')+'</span>'; }
+function _actElegible(x){ return x.r.id!==undefined&&(ACT.filtro==='apagar'||ACT.filtro==='encender')&&(x.v.accion==='apagar'||x.v.accion==='encender')&&!ACT.recien[x.r.id]; }
+function _actChkHtml(x){ return _actElegible(x)?'<input type="checkbox" class="act-chk" aria-label="Seleccionar" '+(ACT.sel[x.r.id]?'checked':'')+' onchange="actSel('+x.r.id+',this.checked)">':''; }
+function _actAccionHtml(x){
+  var v=x.v, a=ACT_ACC[v.accion], id=x.r.id, rc=id!==undefined&&ACT.recien[id], h='';
+  var hecho=x.r.cuando?'<span class="act-done">'+(x.r.on===false?'Apagado':'Encendido')+' ✓ '+esc(x.r.quien||'')+' · '+_actHora(x.r.cuando)+'</span>':'';
+  if(rc) h='<span class="act-a a-si">'+(x.r.on===false?'Apagado':'Encendido')+' ✓</span>'+hecho+'<button class="btn btn-ghost btn-sm" onclick="actDeshacer('+id+')">Deshacer</button>';
+  else if(id!==undefined&&v.accion==='apagar') h='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+id+',false)">Ya lo apagué</button>';
+  else if(id!==undefined&&v.accion==='encender') h='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+id+',true)">Ya lo encendí</button>';
+  else h='<span class="act-a '+a[1]+'">'+a[0]+'</span>'+hecho;
+  return h+'<button class="act-ed-b" onclick="actEditar('+ACT.ev.indexOf(x)+')">Editar</button>';
+}
+function _actFilaHtml(x){
+  var id=x.r.id, rc=id!==undefined&&ACT.recien[id];
+  return '<div class="act-r'+(rc?' act-ok':'')+'" data-id="'+(id===undefined?'':id)+'" data-r="'+_actRiel(x)+'">'+
+    '<div class="act-k">'+_actChkHtml(x)+'</div>'+
+    '<div class="act-d">'+esc(x.r.d)+'<small>'+(x.r.p?'S/ '+esc(x.r.p)+' · ':'')+_actPillHtml(x)+'</small></div>'+
+    '<div class="act-cs">'+x.v.comps.map(_actCompHtml).join('')+'</div>'+
+    '<div class="act-bs">'+_actAccionHtml(x)+'</div></div>';
+}
+function _actCards(c){
+  var k=(c.hay||c.falta)?[['falta','Falta stock',c.falta,'no'],['hay','Hay stock',c.hay,'si'],['revisar','Por revisar',c.revisar,'rv']]:[['apagar','Por apagar',c.apagar,'no'],['encender','Por encender',c.encender,'si'],['revisar','Por revisar',c.revisar,'rv']];
+  return k.map(function(x){ return '<button type="button" class="act-kp '+x[3]+(ACT.filtro===x[0]?' on':'')+'" onclick="actFiltro(\''+x[0]+'\')"><small>'+x[1]+'</small><b data-n="'+x[0]+'">'+x[2]+'</b></button>'; }).join('');
+}
+function _actSegs(c){
+  var seg=[['todos','Todos',c.todos]];
   if(c.hay||c.falta) seg.push(['falta','Falta stock',c.falta],['hay','Hay stock',c.hay]);
   if(c.apagar||c.encender||c.sin||!(c.hay||c.falta)) seg.push(['apagar','Apagar',c.apagar],['encender','Encender',c.encender]);
   seg.push(['revisar','Revisar',c.revisar]);
   if(c.sin||!(c.hay||c.falta)) seg.push(['sin','Sin cambio',c.sin]);
-  var h='<div class="sal2-pnl"><div class="sal2-fl"><div class="sal2-seg" role="group" aria-label="Filtrar">'+seg.map(function(s){ return '<button class="'+(ACT.filtro===s[0]?'on':'')+'" aria-pressed="'+(ACT.filtro===s[0])+'" onclick="actFiltro(\''+s[0]+'\')">'+s[1]+' <span>'+s[2]+'</span></button>'; }).join('')+'</div>'+
+  return seg;
+}
+function _actLista(){
+  var el=document.getElementById('act-lista'); if(!el) return;
+  if(!ACT.tada||!ACT.tada.length){ el.innerHTML='<div class="empty"><div style="font-size:14px;font-weight:600;color:var(--text2)">Carga la lista de Tada para empezar</div><div style="font-size:13px;color:var(--text3);max-width:420px;text-align:center">Descarga el inventario de Tada Delivery a CSV y súbelo aquí. Luego verás qué códigos conviene apagar o encender según tu stock.</div></div>'; return; }
+  var c=_actConteos(), vis=_actVisibles(), todoSel=vis.some(_actElegible);
+  var h='<div class="act-cards" id="act-cards">'+_actCards(c)+'</div>'+
+    '<div class="sal2-pnl"><div class="sal2-fl"><div class="sal2-seg" role="group" aria-label="Filtrar">'+_actSegs(c).map(function(s){ return '<button class="'+(ACT.filtro===s[0]?'on':'')+'" aria-pressed="'+(ACT.filtro===s[0])+'" onclick="actFiltro(\''+s[0]+'\')">'+s[1]+' <span data-c="'+s[0]+'">'+s[2]+'</span></button>'; }).join('')+'</div>'+
     '<div class="sal2-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar código de Tada…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></div>'+
-    '<span class="sal2-cnt">'+vis.length+' de '+c.todos+'</span></div>'+
-    '<div class="act-nota">'+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Sube su lista con «Cambiar lista» para ver qué apagar y qué encender. Mientras tanto se muestra si hay stock de todos los componentes. ':'')+'Es una propuesta: aquí no se cambia nada en Tada. «Apagar» = está activo en Tada pero falta stock. «Encender» = está apagado y ya hay stock de todo.</div>'+
-    '<div class="act-tb"><div class="act-th"><span>Código de Tada</span><span>En Tada</span><span>Componentes y stock</span><span>Propuesta</span><span></span></div>';
-  vis.slice(0,ACT.max).forEach(function(x){
-    var v=x.v, a=ACT_ACC[v.accion], mot='';
-    if(v.accion==='apagar') mot='Falta: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
-    else if(v.accion==='encender'||v.accion==='hay') mot='Hay stock de todo';
-    else if(v.accion==='falta') mot='Falta: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
-    else if(v.accion==='revisar') mot=v.sin+(v.sin===1?' componente sin SKU':' componentes sin SKU');
-    else if(v.accion==='ok_off'&&v.falta.length) mot='Sigue apagado: '+v.falta.map(function(c){ return _actCorto(c); }).join(' · ');
-    var rc=x.r.id!==undefined&&ACT.recien[x.r.id], marca='', botones='', i=ACT.ev.indexOf(x);
-    if(x.r.cuando) marca='<small class="act-mot act-hecho">'+(x.r.on===false?'Apagado':'Encendido')+' ✓ '+esc(x.r.quien||'')+' · '+_actHora(x.r.cuando)+'</small>';
-    if(x.r.id!==undefined){
-      if(rc) botones='<button class="btn btn-ghost btn-sm" onclick="actDeshacer('+x.r.id+')">Deshacer</button>';
-      else if(v.accion==='apagar') botones='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+x.r.id+',false)">Ya lo apagué</button>';
-      else if(v.accion==='encender') botones='<button class="btn btn-primary btn-sm act-go" onclick="actMarcar('+x.r.id+',true)">Ya lo encendí</button>';
-    }
-    h+='<div class="act-r'+(rc?' act-ok':'')+'"><div class="act-d">'+esc(x.r.d)+(x.r.p?'<small>S/ '+esc(x.r.p)+'</small>':'')+'</div>'+
-      '<div><span class="act-on '+(x.r.on===null||x.r.on===undefined?'nd':x.r.on?'si':'no')+'">'+(x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado')+'</span></div>'+
-      '<div class="act-cs">'+v.comps.map(_actCompHtml).join('')+'</div>'+
-      '<div><span class="act-a '+a[1]+'">'+a[0]+'</span><small class="act-mot">'+esc(mot)+'</small>'+marca+'</div>'+
-      '<div class="act-bs">'+botones+'<button class="btn btn-ghost btn-sm" onclick="actEditar('+i+')">Editar</button></div></div>';
-  });
+    '<span class="sal2-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
+    '<div class="act-sel" id="act-sel"><span id="act-sel-n"></span><button class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></div>'+
+    '<div class="act-nota">'+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Sube su lista con «Cambiar lista» para ver qué apagar y qué encender. ':'')+'Es una propuesta: apagas el código en Tada y lo marcas aquí con «Ya lo apagué». Queda guardado con quién y cuándo.</div>'+
+    '<div class="act-tb"><div class="act-th"><span class="act-k">'+(todoSel?'<input type="checkbox" class="act-chk" id="act-all" aria-label="Seleccionar todos" onchange="actSelTodos(this.checked)">':'')+'</span><span>Código de Tada</span><span>Componentes y stock</span><span></span></div><div id="act-rows">';
+  vis.slice(0,ACT.max).forEach(function(x){ h+=_actFilaHtml(x); });
   if(vis.length>ACT.max) h+='<div class="act-mas"><button class="btn btn-ghost btn-sm" onclick="actMas()">Mostrar más ('+(vis.length-ACT.max)+' restantes)</button></div>';
   if(!vis.length) h+='<div class="act-mas" style="color:var(--text3)">Nada que mostrar con este filtro.</div>';
-  el.innerHTML=h+'</div></div>';
+  el.innerHTML=h+'</div></div></div>';
+  _actSelUi();
 }
 function _actHora(iso){ var d=new Date(iso); return isNaN(d)?'':d.toLocaleString('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}); }
+/* actualiza contadores sin redibujar la lista (así las filas pueden animar) */
+function _actContadores(){
+  var c=_actConteos(), vis=_actVisibles();
+  Array.prototype.forEach.call(document.querySelectorAll('#act-lista [data-n],#act-lista [data-c]'),function(e){ var k=e.getAttribute('data-n')||e.getAttribute('data-c'); if(c[k]!==undefined) e.textContent=c[k]; });
+  var n=document.getElementById('act-cnt'); if(n) n.textContent=vis.length+' de '+c.todos;
+}
+function _actFilaSync(id){
+  var x=ACT.ev.filter(function(e){ return e.r.id===id; })[0], el=document.querySelector('#act-lista .act-r[data-id="'+id+'"]'); if(!x||!el) return;
+  el.classList.toggle('act-ok',!!ACT.recien[id]); el.setAttribute('data-r',_actRiel(x));
+  el.querySelector('.act-bs').innerHTML=_actAccionHtml(x); el.querySelector('.act-k').innerHTML=_actChkHtml(x);
+  var sm=el.querySelector('.act-d small'); if(sm) sm.innerHTML=(x.r.p?'S/ '+esc(x.r.p)+' · ':'')+_actPillHtml(x);
+  _actContadores(); _actSelUi();
+}
+/* selección múltiple */
+function actSel(id,on){ if(on) ACT.sel[id]=true; else delete ACT.sel[id]; _actSelUi(); }
+function actSelTodos(on){ ACT.sel={}; if(on) _actVisibles().filter(_actElegible).forEach(function(x){ ACT.sel[x.r.id]=true; }); Array.prototype.forEach.call(document.querySelectorAll('#act-rows .act-chk'),function(c){ c.checked=!!on; }); _actSelUi(); }
+function _actSelUi(){
+  var n=Object.keys(ACT.sel).length, bar=document.getElementById('act-sel'); if(!bar) return;
+  bar.classList.toggle('on',n>0);
+  var t=document.getElementById('act-sel-n'); if(t) t.textContent=n+(n===1?' seleccionado':' seleccionados');
+  var b=document.getElementById('act-sel-b'); if(b) b.textContent=ACT.filtro==='encender'?'Marcar como encendidos':'Marcar como apagados';
+  var all=document.getElementById('act-all'); if(all){ var tot=_actVisibles().filter(_actElegible).length; all.checked=n>0&&n>=tot; }
+}
+function actMarcarSel(){
+  var ids=Object.keys(ACT.sel).map(Number), activo=ACT.filtro==='encender'; if(!ids.length) return;
+  ACT.sel={}; ids.forEach(function(id){ actMarcar(id,activo,false,true); });
+  showToast(ids.length+(ids.length===1?' código marcado':' códigos marcados')+(activo?' como encendidos':' como apagados'),'ok'); _actSelUi();
+}
 /* marcar que ya se apagó / encendió el código en Tada (queda guardado con quién y cuándo) */
-function actMarcar(id,activo,deshacer){
+function actMarcar(id,activo,deshacer,silencioso){
   var r=ACT.tada.filter(function(x){ return x.id===id; })[0]; if(!r) return;
   var prev={ on:r.on, cuando:r.cuando, quien:r.quien }, ev=ACT.ev.filter(function(e){ return e.r===r; })[0], orig=ev?ev.v.accion:'';
   if(!deshacer) ACT.recien[id]=orig; else delete ACT.recien[id];
+  delete ACT.sel[id];
   r.on=activo; r.cuando=deshacer?'':new Date().toISOString(); r.quien=deshacer?'':(S.usuario||'');
-  _actCalcular(); _actLista();
-  var volver=function(msg){ r.on=prev.on; r.cuando=prev.cuando; r.quien=prev.quien; if(deshacer) ACT.recien[id]=orig; else delete ACT.recien[id]; _actCalcular(); _actLista(); showToast(msg,'err'); };
+  _actCalcular(); _actFilaSync(id);
+  var volver=function(msg){ r.on=prev.on; r.cuando=prev.cuando; r.quien=prev.quien; if(deshacer) ACT.recien[id]=orig; else delete ACT.recien[id]; _actCalcular(); _actFilaSync(id); showToast(msg,'err'); };
   google.script.run.withSuccessHandler(function(res){
     if(!res||!res.ok){ volver((res&&res.error)||'No se pudo guardar el cambio'); return; }
-    if(!deshacer) showToast((activo?'Marcado como encendido: ':'Marcado como apagado: ')+r.d.slice(0,60),'ok');
+    if(!deshacer&&!silencioso) showToast((activo?'Marcado como encendido: ':'Marcado como apagado: ')+r.d.slice(0,60),'ok');
   }).withFailureHandler(function(e){ volver('No se pudo guardar: '+e.message); }).marcarTadaEstado(S.token,id,activo,!!deshacer);
 }
 function actDeshacer(id){ var r=ACT.tada.filter(function(x){ return x.id===id; })[0]; if(r) actMarcar(id,!r.on,true); }
 function _actCorto(c){ return (c.desc||c.bees||c.txt)+' ('+c.packs+' de '+c.need+' packs)'; }
 function _actCompHtml(c){
-  if(c.ign) return '<div class="act-cp ig"><b>'+esc(c.txt)+'</b><span>Ignorado'+(c.auto?' (regalo)':'')+'</span></div>';
-  if(!c.sku) return '<div class="act-cp sn"><b>'+esc(c.txt)+'</b><span>Sin SKU en el Maestro de Bees. Edita para asignarlo o ignorarlo.</span></div>';
-  if(c.noStock) return '<div class="act-cp sn"><b>'+esc(c.bees||c.txt)+'</b><span>SKU '+esc(c.sku)+' no está en el stock de la sede. Edita para cambiarlo o ignorarlo.</span></div>';
-  var tag=c.tipo==='aprox'?' · aprox.':c.tipo==='prefijo'?' · ×'+c.factor:c.tipo==='manual'?' · manual':'';
-  return '<div class="act-cp '+(c.ok?'ok':'no')+'"><b>'+esc(c.desc||c.bees||c.txt)+'</b><span>SKU '+esc(c.sku)+' · stock '+c.units+' · '+c.packs+' packs (pide '+c.factor+' u. · mínimo '+c.need+')'+tag+'</span></div>';
+  if(c.ign) return '<div class="act-cp ig"><span class="n">'+esc(c.txt)+'</span><em>'+(c.auto?'Regalo, ignorado':'Ignorado')+'</em></div>';
+  if(!c.sku) return '<div class="act-cp sn"><span class="n">'+esc(c.txt)+'</span><em class="w">Sin SKU · Edita para asignarlo</em></div>';
+  if(c.noStock) return '<div class="act-cp sn"><span class="n">'+esc(c.bees||c.txt)+'</span><em class="w">SKU '+esc(c.sku)+' fuera del stock · Edita</em></div>';
+  var f=c.need>0?Math.min(c.packs/c.need,1):1, tag=c.tipo==='aprox'?'aprox.':c.tipo==='manual'?'manual':'';
+  return '<div class="act-cp '+(c.ok?'ok':'no')+'" title="SKU '+esc(c.sku)+' · stock '+c.units+' u. · pide '+c.factor+' u. por código"><span class="n">'+esc(c.desc||c.bees||c.txt)+(tag?'<small>'+tag+'</small>':'')+'</span><span class="t"><i style="transform:scaleX('+f+')"></i></span><em>'+c.packs+' / '+c.need+' packs</em></div>';
 }
-function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.max=120; _actLista(); }
+function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.sel={}; ACT.max=120; _actLista(); }
 function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.querySelector('#act-lista .sal2-srch input'); if(i){ i.focus(); var n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }
 function actMas(){ ACT.max+=200; _actLista(); }
 function actUmbral(cat,v){ ACT.umbral[cat]=Math.max(0,parseInt(v,10)||0); _actGuardar('umbral',ACT.umbral); _actCalcular(); _actLista(); showToast('Mínimo de '+cat+': '+ACT.umbral[cat]+' packs','ok'); }
