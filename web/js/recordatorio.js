@@ -92,7 +92,7 @@
       if(l.dia===DIA&&e.fecha===l.fecha&&e.hecho){ html('<div class="rec-p rec-ok"><i class="ti ti-check" aria-hidden="true"></i><span class="rec-lbl">Conteo de licores y vinos hecho'+(e.n?' · '+e.n+' líneas':'')+'</span></div>'); return; }
       var dias=(DIA-l.dia+7)%7, ini=inicioMs(l.fecha);
       if(dias===0&&t>=ini) dias=7;
-      html('<div class="rec-p rec-prox"><i class="ti ti-clock" aria-hidden="true"></i><span class="rec-lbl">Próximo conteo de licores y vinos · martes 8:00 · en</span><b id="rec-t" class="rec-t"></b><button type="button" class="rec-b rec-b1" onclick="recContarAhora()">Contar<span class="rec-lbl"> ahora</span></button></div>');
+      html('<div class="rec-p rec-prox"><i class="ti ti-clock" aria-hidden="true"></i><span class="rec-lbl">Próximo conteo de licores y vinos · martes 8:00 · en</span><b id="rec-t" class="rec-t"></b></div>');
       mostrarTiempo(hmsd((ini+dias*86400000-t)/1000));
       return;
     }
