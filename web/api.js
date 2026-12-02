@@ -1643,7 +1643,7 @@
   }
 
   /* ───────── Tiempo real (Salidas) ───────── */
-  var _rt = { canal: null, cambios: {}, timer: null, visto: false };
+  var _rt = { canal: null, actCanal: null, cambios: {}, timer: null, visto: false };
 
   async function _rtVaciar(rangoFn, onCambio) {
     var cambios = _rt.cambios; _rt.cambios = {};
@@ -1690,6 +1690,22 @@
           if (status !== 'SUBSCRIBED') return;
           if (_rt.visto && onReconectar) onReconectar(); // se cayó la conexión: pudo haber cambios perdidos
           _rt.visto = true;
+        });
+    },
+    // Ventas en vivo para Activacion de codigos (canal propio, no interfiere con el de Salidas): avisa cuando hay una venta nueva o editada.
+    activacion: async function (onVenta, onEstado, onReconectar) {
+      if (_rt.actCanal) { try { sb.removeChannel(_rt.actCanal); } catch (e) { /* ignorar */ } _rt.actCanal = null; }
+      var p = await contexto();
+      if (!p || p.rol !== 'store') return;
+      var f = 'sede_id=eq.' + p.sede_id, visto = false;
+      _rt.actCanal = sb.channel('activacion-vivo')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'salidas', filter: f }, function () { onVenta(); })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'salidas', filter: f }, function () { onVenta(); })
+        .subscribe(function (status) {
+          if (onEstado) onEstado(status === 'SUBSCRIBED');
+          if (status !== 'SUBSCRIBED') return;
+          if (visto && onReconectar) onReconectar();
+          visto = true;
         });
     },
     // true si el canal está conectado (el celular puede dejarlo caído al volver de segundo plano)

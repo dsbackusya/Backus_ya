@@ -130,10 +130,10 @@ function loadActivacion(){
       fetch('data/tada_inventario.json').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.json(); })
         .then(function(j){ ACT.tada=j.filas; ACT.ts=0; ACT.incl=true; if(j.fecha) ACT_LISTA_FECHA=j.fecha; })
         .catch(function(){ ACT.tada=null; })
-        .then(function(){ _actCalcular(); renderActivacion(); });
+        .then(function(){ _actCalcular(); renderActivacion(); ACT.upd=new Date(); _actVivoUi(); _actVivoIniciar(); });
       return;
     }
-    _actCalcular(); renderActivacion();
+    _actCalcular(); renderActivacion(); ACT.upd=new Date(); _actVivoUi(); _actVivoIniciar();
   };
   google.script.run.withSuccessHandler(function(r){ res.st=r; listo(); }).withFailureHandler(function(e){ res.st={ ok:false, error:e.message }; listo(); }).getStock(S.token);
   google.script.run.withSuccessHandler(function(r){ res.bb=r; listo(); }).withFailureHandler(function(e){ res.bb={ ok:false, error:e.message }; listo(); }).getMaestroMBEES(S.token);
@@ -175,7 +175,7 @@ function _actTopHtml(){
   var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; return '<div class="act-cat"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small>'+_actStepHtml(k,_actNeed(k),true)+'</div>'; }).join('');
   var reg=_actRegalosN();
   return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
-      '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
+      '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+' <span class="act-vivo" id="act-vivo"></span></div><div class="act-meta">'+meta+'</div></div>'+
       '<div class="act-bt">'+(n&&!ACT.incl?'<button type="button" class="btn btn-ghost btn-sm" onclick="actAgregarUno()">Agregar uno</button>':'')+'<label class="btn btn-primary btn-sm act-file">'+(n&&!ACT.incl?'Agregar productos':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></div></section>'+
     '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rh"><div><h2>Cuándo dejar un código activo</h2><p>Todos sus componentes deben tener al menos estos packs completos (packs = stock ÷ unidades por pack del SKU, igual que en Stock actual).</p></div><span class="act-saved" id="act-saved" role="status">Guardado ✓</span></div>'+
       '<div class="act-main">'+
@@ -189,7 +189,7 @@ function _actTopHtml(){
 function renderActivacion(){
   var root=document.getElementById('activacion-root'); if(!root) return;
   root.innerHTML='<div class="act-wrap">'+_actTopHtml()+'<div id="act-lista"></div></div>';
-  _actLista();
+  _actLista(); _actVivoUi();
 }
 function _actFlash(){ var e=document.getElementById('act-saved'); if(!e) return; e.classList.add('on'); clearTimeout(ACT._ft); ACT._ft=setTimeout(function(){ e.classList.remove('on'); },1400); }
 /* − / + de las reglas: guarda en este navegador y recalcula sin redibujar la parte superior */
@@ -300,7 +300,7 @@ function actMarcar(id,activo,deshacer,silencioso){
   if(!deshacer) ACT.recien[id]=orig; else delete ACT.recien[id];
   delete ACT.sel[id];
   r.on=activo; r.cuando=deshacer?'':new Date().toISOString(); r.quien=deshacer?'':(S.usuario||'');
-  _actCalcular(); _actFilaSync(id);
+  ACT.local=Date.now(); _actCalcular(); _actFilaSync(id);
   var volver=function(msg){ r.on=prev.on; r.cuando=prev.cuando; r.quien=prev.quien; if(deshacer) ACT.recien[id]=orig; else delete ACT.recien[id]; _actCalcular(); _actFilaSync(id); showToast(msg,'err'); };
   google.script.run.withSuccessHandler(function(res){
     if(!res||!res.ok){ volver((res&&res.error)||'No se pudo guardar el cambio'); return; }
@@ -453,7 +453,7 @@ function actObsoleto(id,val){
   var r=ACT.tada.filter(function(x){ return x.id===id; })[0]; if(!r) return;
   var go=function(){
     var prev={ obs:r.obs, c:r.obsCuando, q:r.obsQuien };
-    r.obs=!!val; r.obsCuando=val?new Date().toISOString():''; r.obsQuien=val?(S.usuario||''):'';
+    ACT.local=Date.now(); r.obs=!!val; r.obsCuando=val?new Date().toISOString():''; r.obsQuien=val?(S.usuario||''):'';
     delete ACT.sel[id]; delete ACT.recien[id]; _actCalcular(); renderActivacion();
     var volver=function(msg){ r.obs=prev.obs; r.obsCuando=prev.c; r.obsQuien=prev.q; _actCalcular(); renderActivacion(); showToast(msg,'err'); };
     google.script.run.withSuccessHandler(function(res){
@@ -477,6 +477,67 @@ function exportActivacion(){
     return [x.r.d,x.r.p,x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado',a,mot,x.v.comps.map(function(c){ return c.ign?c.txt+' [ignorado]':(c.sku?(c.desc||c.bees||c.txt)+' (SKU '+c.sku+', '+c.units+' u. = '+_actFmtP(c.packs)+' packs)':c.txt+' [sin SKU]'); }).join(' + ')];
   },'Activacion','activacion_codigos_tada');
 }
+
+/* ── actualización en vivo ──
+   · Ventas (salidas): llegan al instante por el canal de tiempo real.
+   · Catálogo de Tada (otros equipos marcando apagado/obsoleto/agregando) y stock por entradas, mermas y conteos:
+     se revisan mientras la pantalla está abierta (catálogo cada 15 s, stock cada 30 s) y al volver a la pestaña.
+   Si hay una ventana abierta o se está escribiendo en el buscador, la actualización espera. */
+var ACT_VIVO_MS=15000;
+function _actOcupado(){
+  var a=document.activeElement, mc=document.getElementById('modal-confirm');
+  return !!document.getElementById('act-mod')||(mc&&mc.style.display==='flex')||!!(a&&a.closest&&a.closest('#act-lista .sal2-srch'));
+}
+function _actFirmaCat(l){ return (l||[]).map(function(r){ return r.id+':'+(r.on===null?'n':r.on?1:0)+(r.obs?'o':'')+(r.cuando||''); }).join('|'); }
+function _actFirmaStock(m){ return Object.keys(m).sort().map(function(k){ return k+':'+m[k].stock+':'+m[k].pk; }).join('|'); }
+function _actVivoUi(){
+  var e=document.getElementById('act-vivo'); if(!e) return;
+  var hh=ACT.upd?ACT.upd.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'';
+  e.className='act-vivo'+(ACT.vivo?'':' off');
+  e.textContent=(ACT.vivo?'En vivo':'Revisando cada 15 s')+(hh?' · '+hh:'');
+  e.title='Las ventas llegan al instante. El catálogo de Tada se revisa cada 15 segundos; el stock por entradas, mermas y conteos, cada 30.';
+}
+function _actSync(que){
+  ACT._pend=ACT._pend||{};
+  if(que==='todo'){ ACT._pend.cat=true; ACT._pend.stock=true; } else ACT._pend[que]=true;
+  clearTimeout(ACT._st); ACT._st=setTimeout(_actSyncRun,que==='stock'?1200:50);
+}
+function _actSyncRun(){
+  if(typeof CURRENT_PAGE==='undefined'||CURRENT_PAGE!=='activacion'||document.hidden){ ACT.sucio=true; return; }
+  if(ACT.sync) { ACT._st=setTimeout(_actSyncRun,1500); return; }
+  var p=ACT._pend||{}; ACT._pend={}; if(!p.cat&&!p.stock) return;
+  ACT.sync=true;
+  var res={}, falta=(p.cat?1:0)+(p.stock?1:0);
+  var fin=function(){
+    if(--falta>0) return;
+    ACT.sync=false; ACT.upd=new Date(); ACT.sucio=false;
+    var cambio=false;
+    if(res.cat&&res.cat.ok&&res.cat.filas.length&&_actFirmaCat(res.cat.filas)!==_actFirmaCat(ACT.tada)&&!(Date.now()-(ACT.local||0)<3000)){ ACT.tada=res.cat.filas; ACT.fechaDb=res.cat.fecha||ACT.fechaDb; cambio=true; }
+    if(res.st&&res.st.ok){
+      var m={}, cs={}; res.st.data.forEach(function(x){ m[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', desc:x.desc||'', pk:Math.max(1,Number(x.packs)||1) }; if(x.categoria) cs[x.categoria]=1; });
+      if(_actFirmaStock(m)!==_actFirmaStock(ACT.stk)){ ACT.stk=m; ACT.cats=Object.keys(cs).sort(); cambio=true; }
+    }
+    if(cambio){
+      if(_actOcupado()){ ACT._pend.cat=ACT._pend.cat||p.cat; ACT._pend.stock=ACT._pend.stock||p.stock; ACT.upd=null; ACT.sync=false; ACT._st=setTimeout(_actSyncRun,3000); return; }
+      _actCalcular(); renderActivacion();
+    } else _actVivoUi();
+  };
+  if(p.cat) google.script.run.withSuccessHandler(function(r){ res.cat=r; fin(); }).withFailureHandler(function(){ fin(); }).getTadaCatalogo(S.token);
+  if(p.stock) google.script.run.withSuccessHandler(function(r){ res.st=r; fin(); }).withFailureHandler(function(){ fin(); }).getStock(S.token);
+}
+function _actVivoIniciar(){
+  if(ACT._vivoOn) return; ACT._vivoOn=true;
+  try{ if(window.TadaRealtime&&TadaRealtime.activacion) TadaRealtime.activacion(function(){ _actSync('stock'); },function(ok){ ACT.vivo=!!ok; _actVivoUi(); },function(){ _actSync('todo'); }); }catch(e){}
+  var n=0;
+  setInterval(function(){
+    if(typeof CURRENT_PAGE==='undefined'||CURRENT_PAGE!=='activacion'||document.hidden) return;
+    n++; _actSync(n%2===0?'todo':'cat');
+  },ACT_VIVO_MS);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden&&CURRENT_PAGE==='activacion') _actSync('todo'); });
+  window.addEventListener('focus',function(){ if(CURRENT_PAGE==='activacion') _actSync('todo'); });
+}
+/* al volver a la pantalla (navTo) se pone al día si quedó pendiente */
+function actAlEntrar(){ if(ACT.tada&&!ACT.sync) _actSync('todo'); }
 
 /* ── submenú de Stock en el menú lateral ── */
 function _setSbGrpStock(abrir){

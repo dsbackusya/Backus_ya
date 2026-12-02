@@ -367,6 +367,7 @@ function navTo(name,btn){
   if(name==='cancelados'){PAGE_LOADED[name]=false;} // siempre fresco al entrar
   if(name==='validacion' && PAGE_LOADED[name]) _valFechaHoy();
   if(!PAGE_LOADED[name]){PAGE_LOADED[name]=true;loadPage(name);}
+  else if(name==='activacion'&&typeof actAlEntrar==='function') actAlEntrar();
   // Sync bottom nav + cerrar mobile menu si está abierto
   syncBottomNav(name);
   var sb=document.getElementById('sidebar');
