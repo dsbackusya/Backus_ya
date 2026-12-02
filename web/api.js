@@ -1078,6 +1078,24 @@
     }) };
   });
 
+  // Catalogo de Tada de la sede (Stock > Activacion de codigos). Lo guarda cada tienda; se reemplaza completo al subir uno nuevo.
+  API.getTadaCatalogo = guard(async function (p) {
+    var sede = exigirSede(p, null);
+    var filas = await todas(function () {
+      return sb.from('tada_catalogo').select('descripcion,precio,activo,extraido_en,posicion').eq('sede_id', sede).order('posicion');
+    });
+    return { ok: true, fecha: filas.length ? filas[0].extraido_en : '', filas: filas.map(function (r) {
+      return { d: str(r.descripcion), p: r.precio === null || r.precio === undefined ? '' : Number(r.precio).toFixed(2), on: !!r.activo };
+    }) };
+  });
+  API.guardarTadaCatalogo = guard(async function (p, filas, fecha) {
+    var sede = exigirSede(p, null);
+    if (!Array.isArray(filas) || !filas.length) return { ok: false, error: 'La lista está vacía.' };
+    var r = await sb.rpc('reemplazar_tada_catalogo', { p_sede: sede, p_filas: filas, p_fecha: fecha || null });
+    if (r.error) throw r.error;
+    return { ok: true, n: r.data };
+  });
+
   API.registrarConteo = guard(async function (p, filas) {
     var sede = exigirSede(p, null);
     var fecha = hoyISO(), hora = horaAhora();

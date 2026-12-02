@@ -111,7 +111,7 @@ var ACT_ACC={ apagar:['Apagar','a-no'], encender:['Encender','a-si'], revisar:['
 /* ── carga de datos ── */
 function loadActivacion(){
   if(!S||!S.token){ errBox('activacion-root','Sin sesión activa. Recarga la página.','activacion'); PAGE_LOADING['activacion']=false; return; }
-  var t=(REQ_TOKEN.activacion=(REQ_TOKEN.activacion||0)+1), res={ st:null, bb:null }, falta=2;
+  var t=(REQ_TOKEN.activacion=(REQ_TOKEN.activacion||0)+1), res={ st:null, bb:null, tc:null }, falta=3;
   var listo=function(){
     if(--falta>0||t!==REQ_TOKEN.activacion) return;
     PAGE_LOADING['activacion']=false;
@@ -121,7 +121,8 @@ function loadActivacion(){
     res.st.data.forEach(function(x){ ACT.stk[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', desc:x.desc||'' }; if(x.categoria) cs[x.categoria]=1; });
     ACT.cats=Object.keys(cs).sort();
     ACT.bees=res.bb.data||[]; _actIndexar();
-    ACT.tada=_actLeer('lista',null); ACT.ts=_actLeer('ts',0);
+    ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
+    if(res.tc&&res.tc.ok&&res.tc.filas.length){ ACT.tada=res.tc.filas; ACT.fechaDb=res.tc.fecha||''; }
     ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.ign=!!_actLeer('ign',false);
     ACT.max=120; ACT.incl=false;
     if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
@@ -135,10 +136,12 @@ function loadActivacion(){
   };
   google.script.run.withSuccessHandler(function(r){ res.st=r; listo(); }).withFailureHandler(function(e){ res.st={ ok:false, error:e.message }; listo(); }).getStock(S.token);
   google.script.run.withSuccessHandler(function(r){ res.bb=r; listo(); }).withFailureHandler(function(e){ res.bb={ ok:false, error:e.message }; listo(); }).getMaestroMBEES(S.token);
+  google.script.run.withSuccessHandler(function(r){ res.tc=r; listo(); }).withFailureHandler(function(){ res.tc=null; listo(); }).getTadaCatalogo(S.token);   // si falla, se usa la lista incluida
 }
 function _actCalcular(){ ACT.ev=(ACT.tada||[]).map(function(r){ return { r:r, v:_actEvaluar(r) }; }); }
 
 /* ── pantalla ── */
+function _actFechaLinda(iso){ var m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m?m[3]+'/'+m[2]+'/'+m[1]:String(iso||''); }
 function _actConteos(){ var c={ todos:ACT.ev.length, apagar:0, encender:0, revisar:0, sin:0 }; ACT.ev.forEach(function(x){ var a=x.v.accion; if(a==='apagar') c.apagar++; else if(a==='encender') c.encender++; else if(a==='revisar') c.revisar++; else c.sin++; }); return c; }
 function _actVisibles(){
   var q=_actNorm(ACT.q), f=ACT.filtro;
@@ -157,8 +160,8 @@ function renderActivacion(){
    '<div class="act-wrap">'+
     '<div class="act-top">'+
       '<div class="sal2-pnl act-box"><div class="act-h">Lista de Tada</div>'+
-        '<p class="act-p">'+(n?'<b>'+n+' códigos</b> · '+(ACT.incl?'lista incluida en la app (extraída el '+ACT_LISTA_FECHA+'). Sube una nueva para actualizar el estado de Tada.':'cargados'+(fecha?' · '+fecha:'')+' · tienda '+esc(tienda)):'Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».')+'</p>'+
-        '<div class="act-bt"><label class="btn btn-primary btn-sm act-file">'+(n?(ACT.incl?'Subir lista más reciente':'Cambiar lista'):'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label>'+(n&&!ACT.incl?'<button class="btn btn-ghost btn-sm" onclick="actQuitarLista()">Volver a la lista incluida</button>':'')+'</div></div>'+
+        '<p class="act-p">'+(n?'<b>'+n+' códigos</b> · '+(ACT.incl?'lista incluida en la app (extraída el '+ACT_LISTA_FECHA+'). Sube una nueva para actualizar el estado de Tada.':'guardados en Supabase'+(ACT.fechaDb?' · extraídos el '+_actFechaLinda(ACT.fechaDb):'')+' · tienda '+esc(tienda)):'Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».')+'</p>'+
+        '<div class="act-bt"><label class="btn btn-primary btn-sm act-file">'+(n?(ACT.incl?'Subir lista más reciente':'Cambiar lista'):'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label>'+''+'</div></div>'+
       '<div class="sal2-pnl act-box"><div class="act-h">Packs mínimos para dejar activo un código</div>'+
         '<p class="act-p">Un código queda activo si <b>todos</b> sus componentes tienen al menos esa cantidad de packs. Packs = stock del SKU ÷ unidades que pide el código.</p>'+
         '<div class="act-ums">'+cats+'</div>'+
@@ -206,7 +209,6 @@ function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.queryS
 function actMas(){ ACT.max+=200; _actLista(); }
 function actUmbral(cat,v){ ACT.umbral[cat]=Math.max(0,parseInt(v,10)||0); _actGuardar('umbral',ACT.umbral); _actCalcular(); _actLista(); showToast('Mínimo de '+cat+': '+ACT.umbral[cat]+' packs','ok'); }
 function actIgnorar(on){ ACT.ign=!!on; _actGuardar('ign',ACT.ign); _actCalcular(); _actLista(); }
-function actQuitarLista(){ _confirmDialog('Volver a la lista incluida','Se descarta la lista que subiste en este navegador y se usa la que viene incluida en la app. Las ediciones manuales de componentes se conservan.',function(){ try{ localStorage.removeItem(_actKey('lista')); localStorage.removeItem(_actKey('ts')); }catch(e){} reloadPage('activacion'); },'Volver'); }
 
 /* ── cargar CSV / Excel ── */
 function _actCsv(txt){
@@ -240,10 +242,11 @@ function actCargar(file){
   var fin=function(rows){
     try{
       var f=_actFilas(rows); if(!f.length) throw new Error('El archivo no tiene filas.');
-      ACT.tada=f; ACT.ts=Date.now(); ACT.incl=false;
-      var ok=_actGuardar('lista',f); _actGuardar('ts',ACT.ts);
+      ACT.tada=f; ACT.ts=Date.now(); ACT.incl=false; ACT.fechaDb=new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'});
       _actCalcular(); ACT.filtro='todos'; ACT.max=120; renderActivacion();
-      showToast(f.length+' códigos cargados'+(ok?'':' (no se pudo guardar en el navegador: al recargar habrá que subirla otra vez)'),ok?'ok':'err');
+      google.script.run.withSuccessHandler(function(r){
+        if(r&&r.ok) showToast(f.length+' códigos guardados en Supabase','ok'); else showToast((r&&r.error)||'Se cargó, pero no se pudo guardar en Supabase','err');
+      }).withFailureHandler(function(e){ showToast('Se cargó, pero no se pudo guardar en Supabase: '+e.message,'err'); }).guardarTadaCatalogo(S.token,f,ACT.fechaDb);
     }catch(e){ showToast(e.message||'No se pudo leer el archivo','err'); }
   };
   var xl=/\.xlsx?$/i.test(file.name), rd=new FileReader();
