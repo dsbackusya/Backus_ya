@@ -5232,3 +5232,5 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 @media (hover:hover) and (pointer:fine){.act-bs .act-ico:hover{background:rgba(255,255,255,.07);color:var(--text)}.act-menu button:hover{background:rgba(255,255,255,.07);color:var(--text)}.act-chip:hover{color:var(--text)}}
 @media (max-width:1100px){.act-tb2{flex-wrap:wrap}.act-th{display:none}.act-r{grid-template-columns:24px minmax(0,1fr)}.act-r>.act-cs,.act-r>.act-bs{grid-column:2}.act-bs{justify-content:flex-start}}
 @media (prefers-reduced-motion:reduce){.act-chip,.act-pop,.act-selbar,.act-menu,.act-bs .act-ico{transition:none}.act-rl-ed.on{animation:none}}
+
+.act-tb2{overflow:visible}
