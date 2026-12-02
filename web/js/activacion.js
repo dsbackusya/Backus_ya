@@ -167,7 +167,7 @@ function renderActivacion(){
       '<div class="sal2-pnl act-box"><div class="act-h">Packs mínimos para dejar activo un código</div>'+
         '<p class="act-p">Un código queda activo si <b>todos</b> sus componentes tienen al menos esa cantidad de packs. Packs = stock del SKU ÷ unidades que pide el código.</p>'+
         '<div class="act-ums">'+cats+'</div>'+
-        '<label class="act-chk"><input type="checkbox" '+(ACT.ign?'checked':'')+' onchange="actIgnorar(this.checked)"> Ignorar regalos y accesorios sin SKU (gratis, polo, vasos, shaker, dados, cooler, bolso, abanico…)</label></div>'+
+        '<label class="act-chkl"><input type="checkbox" '+(ACT.ign?'checked':'')+' onchange="actIgnorar(this.checked)"> Ignorar regalos y accesorios sin SKU (gratis, polo, vasos, shaker, dados, cooler, bolso, abanico…)</label></div>'+
     '</div>'+
     '<div id="act-lista"></div>'+
    '</div>';
