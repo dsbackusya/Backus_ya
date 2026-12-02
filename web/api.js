@@ -1097,6 +1097,14 @@
     if (!r.data.length) return { ok: false, error: 'No se pudo actualizar (sin permiso o el código ya no existe).' };
     return { ok: true, cuando: r.data[0].estado_actualizado_en || '' };
   });
+  // Agrega productos nuevos al catalogo de Tada (en las 3 sedes) sin tocar los que ya estan.
+  API.agregarTadaCatalogo = guard(async function (p, filas) {
+    var sede = exigirSede(p, null);
+    if (!Array.isArray(filas) || !filas.length) return { ok: false, error: 'No hay productos para agregar.' };
+    var r = await sb.rpc('agregar_tada_catalogo', { p_sede: sede, p_filas: filas });
+    if (r.error) throw r.error;
+    return { ok: true, agregados: (r.data && r.data.agregados) || 0, existentes: (r.data && r.data.existentes) || 0 };
+  });
   API.guardarTadaCatalogo = guard(async function (p, filas, fecha) {
     var sede = exigirSede(p, null);
     if (!Array.isArray(filas) || !filas.length) return { ok: false, error: 'La lista está vacía.' };

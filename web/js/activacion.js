@@ -165,23 +165,16 @@ function _actRegalosN(){
   var u={}; ACT.ev.forEach(function(x){ x.v.comps.forEach(function(c){ if(c.auto||(!c.sku&&!c.ign&&ACT_REGALO.test(c.txt))) u[_actNorm(c.txt)]=1; }); }); return Object.keys(u).length;
 }
 function _actStepHtml(k,v,sm){ return '<div class="act-step'+(sm?' sm':'')+'" data-k="'+esc(k)+'"><button type="button" aria-label="Menos" onclick="actStep(this,-1)">−</button><output>'+v+'</output><button type="button" aria-label="Más" onclick="actStep(this,1)">+</button></div>'; }
-function _actFrescura(){
-  if(ACT.incl) return '<span class="act-fresh viejo">Lista incluida en la app</span>';
-  var d=_actDiasDesde(ACT.fechaDb); if(d===null) return '';
-  if(d>7) return '<span class="act-fresh viejo">Hace '+d+' días · conviene actualizar</span>';
-  return '<span class="act-fresh">'+(d===0?'Al día · extraída hoy':'Al día · hace '+d+(d===1?' día':' días'))+'</span>';
-}
 function _actTopHtml(){
   var tienda=_actSede(), n=ACT.tada?ACT.tada.length:0, cc=_actCatCuentas();
   var act=n?ACT.tada.filter(function(r){ return r.on===true; }).length:0, apa=n?ACT.tada.filter(function(r){ return r.on===false; }).length:0, sd=n-act-apa;
-  var fecha=ACT.incl?ACT_LISTA_FECHA:_actFechaLinda(ACT.fechaDb);
-  var meta=n?'<span><em>'+n+'</em> códigos</span>'+(sd===n?'<span>Estado en Tada: sin dato</span>':'<span><em>'+act+'</em> activos en Tada</span><span><em>'+apa+'</em> apagados</span>')+(fecha?'<span>Extraída el '+esc(fecha)+'</span>':''):'<span>Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».</span>';
+  var meta=n?'<span><em>'+n+'</em> códigos</span>'+(sd===n?'<span>Estado en Tada: sin dato</span>':'<span><em>'+act+'</em> activos en Tada</span><span><em>'+apa+'</em> apagados</span>'):'<span>Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».</span>';
   var otras=Object.keys(cc.cat).filter(function(k){ return k!=='CERVEZAS'; }).sort(function(a,b){ return cc.cat[b]-cc.cat[a]; });
   var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; return '<div class="act-cat"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small>'+_actStepHtml(k,_actNeed(k),true)+'</div>'; }).join('');
   var reg=_actRegalosN();
   return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
-      '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+' '+(n?_actFrescura():'')+'</div><div class="act-meta">'+meta+'</div></div>'+
-      '<label class="btn btn-primary btn-sm act-file">'+(n?(ACT.incl?'Subir lista más reciente':'Cambiar lista'):'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></section>'+
+      '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
+      '<div class="act-bt">'+(n&&!ACT.incl?'<button type="button" class="btn btn-ghost btn-sm" onclick="actAgregarUno()">Agregar uno</button>':'')+'<label class="btn btn-primary btn-sm act-file">'+(n&&!ACT.incl?'Agregar productos':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></div></section>'+
     '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rh"><div><h2>Cuándo dejar un código activo</h2><p>Todos sus componentes deben tener al menos estos packs (pack = stock del SKU ÷ unidades que pide el código).</p></div><span class="act-saved" id="act-saved" role="status">Guardado ✓</span></div>'+
       '<div class="act-main">'+
         '<div class="act-rule"><div class="n"><b>Cervezas</b><small>'+cc.cerv+' códigos</small></div>'+_actStepHtml('CERVEZAS',_actNeed('CERVEZAS'))+'</div>'+
@@ -252,7 +245,7 @@ function _actLista(){
     '<div class="sal2-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar código de Tada…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></div>'+
     '<span class="sal2-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
     '<div class="act-sel" id="act-sel"><span id="act-sel-n"></span><button class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></div>'+
-    '<div class="act-nota">'+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Sube su lista con «Cambiar lista» para ver qué apagar y qué encender. ':'')+'Es una propuesta: apagas el código en Tada y lo marcas aquí con «Ya lo apagué». Queda guardado con quién y cuándo.</div>'+
+    '<div class="act-nota">'+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando. ':'')+'Es una propuesta: apagas el código en Tada y lo marcas aquí con «Ya lo apagué». Queda guardado con quién y cuándo.</div>'+
     '<div class="act-tb"><div class="act-th"><span class="act-k">'+(todoSel?'<input type="checkbox" class="act-chk" id="act-all" aria-label="Seleccionar todos" onchange="actSelTodos(this.checked)">':'')+'</span><span>Código de Tada</span><span>Componentes y stock</span><span></span></div><div id="act-rows">';
   vis.slice(0,ACT.max).forEach(function(x){ h+=_actFilaHtml(x); });
   if(vis.length>ACT.max) h+='<div class="act-mas"><button class="btn btn-ghost btn-sm" onclick="actMas()">Mostrar más ('+(vis.length-ACT.max)+' restantes)</button></div>';
@@ -349,11 +342,12 @@ function actCargar(file){
   var fin=function(rows){
     try{
       var f=_actFilas(rows); if(!f.length) throw new Error('El archivo no tiene filas.');
-      ACT.tada=f; ACT.ts=Date.now(); ACT.incl=false; ACT.fechaDb=new Date().toLocaleDateString('en-CA',{timeZone:'America/Lima'});
-      _actCalcular(); ACT.filtro='todos'; ACT.max=120; renderActivacion();
-      google.script.run.withSuccessHandler(function(r){
-        if(r&&r.ok) showToast(f.length+' códigos guardados en Supabase','ok'); else showToast((r&&r.error)||'Se cargó, pero no se pudo guardar en Supabase','err');
-      }).withFailureHandler(function(e){ showToast('Se cargó, pero no se pudo guardar en Supabase: '+e.message,'err'); }).guardarTadaCatalogo(S.token,f,ACT.fechaDb);
+      if(ACT.incl||!ACT.tada||!ACT.tada.length){   // aún no hay lista guardada: se carga completa
+        google.script.run.withSuccessHandler(function(r){ if(r&&r.ok){ showToast(f.length+' códigos guardados','ok'); reloadPage('activacion'); } else showToast((r&&r.error)||'No se pudo guardar','err'); })
+          .withFailureHandler(function(e){ showToast('No se pudo guardar: '+e.message,'err'); }).guardarTadaCatalogo(S.token,f,_actHoyLima());
+        return;
+      }
+      _actAgregar(f);
     }catch(e){ showToast(e.message||'No se pudo leer el archivo','err'); }
   };
   var xl=/\.xlsx?$/i.test(file.name), rd=new FileReader();
@@ -362,6 +356,32 @@ function actCargar(file){
     rd.onload=function(){ try{ var wb=XLSX.read(rd.result,{type:'array'}); fin(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''})); }catch(e){ showToast('No se pudo leer el Excel'+(/XLSX/.test(e.message)?' (se está preparando, inténtalo en unos segundos)':''),'err'); } };
     rd.readAsArrayBuffer(file);
   } else { rd.onload=function(){ fin(_actCsv(rd.result)); }; rd.readAsText(file,'utf-8'); }
+}
+/* agrega solo lo que no está (por descripción); lo que ya está no se toca */
+function _actAgregar(filas){
+  var ya={}; ACT.tada.forEach(function(r){ ya[_actNorm(r.d)]=1; });
+  var nuevas=filas.filter(function(r){ return !ya[_actNorm(r.d)]; });
+  if(!nuevas.length){ showToast('Todos esos códigos ya estaban en la lista. No se cambió nada.','ok'); return; }
+  google.script.run.withSuccessHandler(function(r){
+    if(!r||!r.ok){ showToast((r&&r.error)||'No se pudieron agregar','err'); return; }
+    showToast(r.agregados+(r.agregados===1?' código agregado':' códigos agregados')+(r.existentes?' · '+r.existentes+' ya estaban':''),'ok'); reloadPage('activacion');
+  }).withFailureHandler(function(e){ showToast('No se pudo guardar: '+e.message,'err'); }).agregarTadaCatalogo(S.token,nuevas);
+}
+function actAgregarUno(){
+  var m=document.getElementById('act-mod'); if(m) m.remove();
+  m=document.createElement('div'); m.id='act-mod'; m.className='act-mod'; m.setAttribute('role','dialog'); m.setAttribute('aria-modal','true');
+  m.innerHTML='<div class="act-mb"><h3>Agregar un código de Tada</h3><p class="act-p">Se agrega a la lista de las tres sedes. Los códigos que ya están no se cambian.</p>'+
+    '<div class="act-ed" style="grid-template-columns:1fr"><label>Descripción tal como aparece en Tada<textarea class="inp" id="act-n-d" rows="2" placeholder="Ej: Cerveza Pilsen Callao Lata 355 ml pack x6"></textarea></label></div>'+
+    '<div class="act-ed" style="grid-template-columns:1fr 1fr"><label>Precio S/ (opcional)<input class="inp" id="act-n-p" inputmode="decimal" placeholder="0.00"></label>'+
+    '<label>Estado en Tada<select class="inp" id="act-n-e"><option value="1">Activo</option><option value="0">Apagado</option><option value="">Sin dato</option></select></label></div>'+
+    '<div class="act-bt" style="margin-top:14px"><button class="btn btn-primary" onclick="actGuardarUno()">Agregar</button><button class="btn btn-ghost" onclick="actCerrarEd()">Cancelar</button></div></div>';
+  document.body.appendChild(m); var d=document.getElementById('act-n-d'); if(d) d.focus();
+}
+function actGuardarUno(){
+  var d=document.getElementById('act-n-d').value.trim(), p=document.getElementById('act-n-p').value.trim().replace(',','.'), e=document.getElementById('act-n-e').value;
+  if(!d){ showToast('Escribe la descripción del código','err'); return; }
+  if(p&&isNaN(parseFloat(p))){ showToast('El precio no es un número','err'); return; }
+  actCerrarEd(); _actAgregar([{ d:d, p:p?parseFloat(p).toFixed(2):'', on:e===''?null:e==='1' }]);
 }
 
 /* ── editar los componentes de un código (a mano) ── */
