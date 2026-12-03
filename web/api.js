@@ -436,6 +436,20 @@
     return { ok: true };
   });
 
+  // Quita varios productos del stock de su tienda de una vez (devuelve cuáles se borraron; los movimientos se conservan)
+  API.eliminarSKUs = guard(async function (p, rowNums) {
+    var refs = (rowNums || []).map(function (n) { return { n: n, ref: _stockRows[n] }; }).filter(function (x) { return x.ref; });
+    if (!refs.length) return { ok: false, error: 'Recarga el stock e intenta de nuevo.' };
+    var borrados = [], fallidos = 0;
+    for (var i = 0; i < refs.length; i += 8) {
+      await Promise.all(refs.slice(i, i + 8).map(async function (x) {
+        var r = await sb.from('sede_productos').delete().eq('sede_id', x.ref.sede_id).eq('sku', x.ref.sku).select('sku');
+        if (!r.error && r.data && r.data.length) borrados.push(x.n); else fallidos++;
+      }));
+    }
+    return { ok: true, borrados: borrados, fallidos: fallidos };
+  });
+
   // Datos del Maestro de un código (SAP y precio por unidad): sirve para completar el formulario de SKU. Lo puede leer cualquier usuario.
   API.getMaestroSKU = guard(async function (p, sku) {
     var s0 = str(sku);

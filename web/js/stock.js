@@ -697,6 +697,7 @@ function renderStock(r){
   if(_handleExpired(r,'stock-root')) return;
   if(!r||!r.ok){errBox('stock-root',r?r.error:'Error desconocido');return;}
   var keep=_STK_KEEP&&!!document.getElementById('stock-busq'); _STK_KEEP=false;
+  _STK_SEL.on=false; _STK_SEL.ids={}; var sb0=document.getElementById('stk-selbar'); if(sb0) sb0.classList.remove('on');
   var sv=keep?{ q:_stkVal('stock-busq'), qm:_stkVal('stock-busq-m'), cat:_stkVal('stock-cat'), mar:_stkVal('stock-mar'), y:window.scrollY }:null;
   DATA.stock=r.data;
   if(!keep){ _STOCK_ESTADO_FILTRO=''; _STK_CAT=''; } // resetear filtro de estado al recibir datos frescos
@@ -766,7 +767,7 @@ function renderStock(r){
       '<button type="button" class="sal2-exp" onclick="repAbrir()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Reposición</span></button>'+
       '<button id="btn-export-stock" class="sal2-exp" onclick="exportStock()">'+icoExportar+'<span id="stk-exp-t">Exportar</span></button>'+
     '</div>'+
-    '<div class="stk-sec"><b>Productos</b><span class="stk-so"><span id="stk-sec-n"></span><button type="button" class="stk-sort" onclick="stkOrden()"><span id="stk-ord">'+_STK_ORDL[_STK_ORD]+'</span><svg viewBox="0 0 24 24"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/></svg></button></span></div>'+
+    '<div class="stk-sec"><b>Productos</b><span class="stk-so">'+(S&&S.rol!=='invitado'?'<span class="stk-sl"><button type="button" class="stk-sbt" id="stk-selb" onclick="stkSelModo()">Seleccionar varios</button><button type="button" class="stk-sbt hid" id="stk-selt" onclick="stkSelTodo()">Seleccionar todo</button></span>':'')+'<span id="stk-sec-n"></span><button type="button" class="stk-sort" onclick="stkOrden()"><span id="stk-ord">'+_STK_ORDL[_STK_ORD]+'</span><svg viewBox="0 0 24 24"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/></svg></button></span></div>'+
     '<div class="stk-tw"><table class="stk-t">'+
       '<thead><tr><th>Producto</th><th class="r">Movimientos</th><th class="r">Stock</th><th class="r">Pack</th><th class="r">Costo</th><th>Estado</th><th></th></tr></thead>'+
       '<tbody id="stock-tbody"></tbody>'+
@@ -829,13 +830,14 @@ function _stkFiltrados(){
 var _STK_ESTADO_TXT={'':'productos',con:'con stock',sin:'sin stock',neg:'negativos',sp:'sin costo'};
 function _filterStock(){
   var filtered=_stkFiltrados();
+  if(_STK_SEL.on){ var vis={}; filtered.forEach(function(x){ vis[x._row]=1; }); Object.keys(_STK_SEL.ids).forEach(function(k){ if(!vis[k]) delete _STK_SEL.ids[k]; }); }
   var et=document.getElementById('stk-exp-t');   // solo la tienda exporta lo filtrado; el administrador descarga el pivot de todas las sedes
   if(et) et.textContent=(S&&S.rol==='store')?'Exportar '+filtered.length+' '+(_STK_ESTADO_TXT[_STOCK_ESTADO_FILTRO]||'productos'):'Exportar';
   var el=document.getElementById('stock-count');
   if(el)el.textContent=filtered.length+' productos';
   var sn=document.getElementById('stk-sec-n'); if(sn) sn.textContent=filtered.length+' productos';
   _stkUiMovil();
-  _STK.lista=filtered; _STK.n=0; _STK.tabla=!_STK.mq.matches;
+  _STK.lista=filtered; _STK.n=0; _STK.tabla=!_STK.mq.matches; _stkSelUi();
   var t=document.getElementById('stock-tbody'), c=document.getElementById('stock-cards');
   if(t) t.innerHTML='';
   if(c) c.innerHTML='';
@@ -855,9 +857,10 @@ var _STK_LAB={ok:'Con stock',no:'Sin stock',ng:'Negativo'}, _STK_COL={ok:'var(--
 
 function _stkFila(r,mx){
   var e=r.stock>0?'ok':(r.stock<0?'ng':'no');
-  return '<tr onclick="stkAbrir('+r._row+')" tabindex="0" role="button" data-kb aria-label="Abrir detalle de '+esc(r.desc)+'">'+
-    '<td><div class="stk-pn">'+esc(r.desc)+'</div><div class="stk-ps"><span class="sk">'+esc(r.sku)+'</span>'+
-      (r.marca?'<i class="dot"></i><span>'+esc(r.marca)+'</span>':'')+(r.categoria?'<i class="dot"></i><span>'+esc(r.categoria)+'</span>':'')+'</div></td>'+
+  var sel=_STK_SEL.on, ck=sel?_stkChkHtml(r):'';
+  return '<tr data-row="'+r._row+'"'+(sel&&_STK_SEL.ids[r._row]?' class="stk-on"':'')+' onclick="'+(sel?'stkSelTog('+r._row+')':'stkAbrir('+r._row+')')+'" tabindex="0" role="button" data-kb aria-label="'+(sel?'Seleccionar ':'Abrir detalle de ')+esc(r.desc)+'">'+
+    '<td>'+(sel?'<div class="stk-sw">'+ck+'<div>':'')+'<div class="stk-pn">'+esc(r.desc)+'</div><div class="stk-ps"><span class="sk">'+esc(r.sku)+'</span>'+
+      (r.marca?'<i class="dot"></i><span>'+esc(r.marca)+'</span>':'')+(r.categoria?'<i class="dot"></i><span>'+esc(r.categoria)+'</span>':'')+'</div>'+(sel?'</div></div>':'')+'</td>'+
     '<td class="r"><div class="stk-mv"><span class="e" title="Entradas">+'+fmt(r.entradas)+'</span><span class="s" title="Salidas">−'+fmt(r.salidas)+'</span>'+(r.mt?'<span class="m" title="Mermas y traslados">M-T '+fmt(r.mt)+'</span>':'')+'</div></td>'+
     '<td class="r"><div class="stk-stk"><div class="stk-bar"><i style="width:'+Math.min(100,Math.abs(r.stock)/mx*100)+'%;background:'+_STK_COL[e]+'"></i></div><b'+(e==='ng'?' style="color:var(--danger)"':'')+'>'+fmt(r.stock)+'</b></div></td>'+
     '<td class="r">'+Math.round(r.stockPack)+'</td>'+
@@ -893,7 +896,9 @@ function stkCat(c){
 function _stkCard(r){
   var e=r.stock>0?'ok':(r.stock<0?'ng':'no'), mx=DATA._stockMax||1;
   var tag=e==='no'?'<span class="stk-tg no">Sin stock</span>':(e==='ng'?'<span class="stk-tg ng">Negativo</span>':'');
-  return '<div class="stk-cd" onclick="stkAbrir('+r._row+')" tabindex="0" role="button" data-kb aria-label="Abrir detalle de '+esc(r.desc)+'">'+
+  var sel=_STK_SEL.on;
+  return '<div class="stk-cd'+(sel&&_STK_SEL.ids[r._row]?' stk-on':'')+'" data-row="'+r._row+'" onclick="'+(sel?'stkSelTog('+r._row+')':'stkAbrir('+r._row+')')+'" tabindex="0" role="button" data-kb aria-label="'+(sel?'Seleccionar ':'Abrir detalle de ')+esc(r.desc)+'">'+
+    (sel?'<div class="stk-cw">'+_stkChkHtml(r)+'</div>':'')+
     '<div class="stk-n1">'+esc(r.desc)+'</div>'+
     '<div class="stk-m1"><span class="sk">'+esc(r.sku)+'</span>'+(r.marca?'<i></i><span>'+esc(r.marca)+'</span>':'')+tag+'</div>'+
     '<div class="stk-s1 '+e+'"><b>'+fmt(r.stock)+'</b><small>und.'+((r.packs>0&&e!=='no')?' · '+_stkPk(r.stock,r):'')+'</small></div>'+
@@ -1272,6 +1277,57 @@ function stkEliminar(row){
       })
       .withFailureHandler(function(e){ showToast('No se pudo eliminar: '+e.message,'err'); })
       .eliminarSKU(S.token,row);
+  },'Eliminar');
+}
+/* ── seleccionar varios: se activa con el botón «Seleccionar varios»; «Seleccionar todo» toma todo lo que muestran los filtros ── */
+var _STK_SEL={ on:false, ids:{} };
+function _stkSelN(){ return Object.keys(_STK_SEL.ids).length; }
+function _stkChkHtml(r){ return '<input type="checkbox" class="stk-ci" tabindex="-1" aria-hidden="true" '+(_STK_SEL.ids[r._row]?'checked':'')+'>'; }
+function _stkSelBar(){
+  var b=document.getElementById('stk-selbar');
+  if(!b){ b=document.createElement('div'); b.id='stk-selbar'; b.setAttribute('role','region'); b.setAttribute('aria-label','Selección');
+    b.innerHTML='<b id="stk-seln"></b><button type="button" class="btn btn-ghost btn-sm" onclick="stkSelModo()">Cancelar</button><button type="button" class="btn btn-sm stk-delb" id="stk-selx" onclick="stkSelEliminar()">Eliminar</button>'; document.body.appendChild(b); }
+  var n=_stkSelN(); b.classList.toggle('on',_STK_SEL.on);
+  var t=document.getElementById('stk-seln'); if(t) t.textContent=n+(n===1?' seleccionado':' seleccionados');
+  var x=document.getElementById('stk-selx'); if(x) x.disabled=!n;
+}
+function _stkSelUi(){
+  var root=document.getElementById('stock-root'); if(root) root.classList.toggle('stk-sel-on',_STK_SEL.on);
+  var a=document.getElementById('stk-selb'), t=document.getElementById('stk-selt'); if(!a||!t) return;
+  a.textContent=_STK_SEL.on?'Cancelar selección':'Seleccionar varios'; a.classList.toggle('on',_STK_SEL.on);
+  t.classList.toggle('hid',!_STK_SEL.on);
+  var tot=_STK.lista.length, todo=tot>0&&_stkSelN()>=tot;
+  t.textContent=todo?'Quitar selección':'Seleccionar todo ('+tot+')';
+  _stkSelBar();
+}
+function stkSelModo(){ _STK_SEL.on=!_STK_SEL.on; _STK_SEL.ids={}; _filterStock(); }
+function _stkSelPintar(){
+  Array.prototype.forEach.call(document.querySelectorAll('#stock-root [data-row]'),function(e){
+    var on=!!_STK_SEL.ids[e.getAttribute('data-row')]; e.classList.toggle('stk-on',on); var c=e.querySelector('.stk-ci'); if(c) c.checked=on; });
+  _stkSelUi();
+}
+function stkSelTog(row){ if(_STK_SEL.ids[row]) delete _STK_SEL.ids[row]; else _STK_SEL.ids[row]=true; _stkSelPintar(); }
+function stkSelTodo(){
+  var tot=_STK.lista.length;
+  if(_stkSelN()>=tot){ _STK_SEL.ids={}; } else { _STK_SEL.ids={}; _STK.lista.forEach(function(r){ _STK_SEL.ids[r._row]=true; }); }
+  _stkSelPintar();
+}
+function stkSelEliminar(){
+  var rows=(DATA.stock||[]).filter(function(x){ return _STK_SEL.ids[x._row]; }); if(!rows.length) return;
+  var conMov=rows.filter(function(x){ return x.entradas||x.salidas||x.mt; }).length;
+  _confirmDialog('Eliminar '+rows.length+(rows.length===1?' producto':' productos'),
+    'Se quitarán del stock'+(rows[0].sede&&rows.every(function(x){return x.sede===rows[0].sede;})?' de '+rows[0].sede:'')+'.'+(conMov?' '+conMov+(conMov===1?' tiene':' tienen')+' movimientos registrados: se conservan en el historial, pero dejan de aparecer en Stock.':'')+' Esta acción no se puede deshacer.',function(){
+    var btn=document.getElementById('stk-selx'); if(btn){ btn.disabled=true; btn.textContent='Eliminando…'; }
+    google.script.run
+      .withSuccessHandler(function(res){
+        if(btn) btn.textContent='Eliminar';
+        if(!res||!res.ok){ _stkSelUi(); showToast((res&&res.error)||'No se pudo eliminar','err'); return; }
+        var ok={}; res.borrados.forEach(function(n){ ok[n]=1; });
+        _STK_KEEP=true; renderStock({ok:true,data:(DATA.stock||[]).filter(function(x){ return !ok[x._row]; })});
+        showToast(res.borrados.length+(res.borrados.length===1?' producto eliminado':' productos eliminados')+(res.fallidos?'. No se pudieron eliminar '+res.fallidos+' (sin permiso).':''),res.fallidos?'err':'ok');
+      })
+      .withFailureHandler(function(e){ if(btn) btn.textContent='Eliminar'; _stkSelUi(); showToast('No se pudo eliminar: '+e.message,'err'); })
+      .eliminarSKUs(S.token,rows.map(function(x){ return x._row; }));
   },'Eliminar');
 }
 function stkCerrar(){
