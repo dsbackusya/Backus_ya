@@ -237,7 +237,9 @@ function actCats(){
 }
 function _actRiel(x){ var a=x.v.accion; if(x.r.id!==undefined&&ACT.recien[x.r.id]) return 'ok'; if(a==='apagar'||a==='falta') return 'no'; if(a==='encender'||a==='hay') return 'si'; if(a==='revisar') return 'rv'; return 'nd'; }
 function _actPillHtml(x){ var n=x.r.on===null||x.r.on===undefined; return '<span class="act-on '+(n?'nd':x.r.on?'si':'no')+'">'+(n?'Sin dato':x.r.on?'Activo en Tada':'Apagado en Tada')+'</span>'; }
-function _actElegible(x){ return x.r.id!==undefined&&(ACT.filtro==='apagar'||ACT.filtro==='encender')&&(x.v.accion==='apagar'||x.v.accion==='encender')&&!ACT.recien[x.r.id]; }
+function _actElegible(x){ return x.r.id!==undefined&&!ACT.recien[x.r.id]&&(ACT.filtro==='obs'?!!x.r.obs:!x.r.obs); }
+/* «Marcar como apagados/encendidos» solo en esas dos pestañas y para códigos con esa propuesta */
+function _actMarcable(x){ return (ACT.filtro==='apagar'||ACT.filtro==='encender')&&(x.v.accion==='apagar'||x.v.accion==='encender'); }
 function _actChkHtml(x){ return _actElegible(x)?'<input type="checkbox" class="act-chk" aria-label="Seleccionar" '+(ACT.sel[x.r.id]?'checked':'')+' onchange="actSel('+x.r.id+',this.checked)">':''; }
 function _actAccionHtml(x){
   var v=x.v, a=ACT_ACC[v.accion], id=x.r.id, rc=id!==undefined&&ACT.recien[id], h='';
@@ -252,7 +254,7 @@ function _actAccionHtml(x){
 }
 function _actFilaObsHtml(x){
   var id=x.r.id;
-  return '<div class="act-r" data-id="'+(id===undefined?'':id)+'" data-r="nd"><div class="act-k"></div>'+
+  return '<div class="act-r" data-id="'+(id===undefined?'':id)+'" data-r="nd"><div class="act-k">'+_actChkHtml(x)+'</div>'+
     '<div class="act-d">'+esc(x.r.d)+'<small>'+(x.r.p?'S/ '+esc(x.r.p)+' · ':'')+'<span class="act-on nd">Obsoleto</span></small></div>'+
     '<div class="act-cs"><div class="act-cp ig"><span class="n">Ya no se vende · desde '+_actHora(x.r.obsCuando)+(x.r.obsQuien?' · marcado por '+esc(x.r.obsQuien):'')+'</span><em></em></div></div>'+
     '<div class="act-bs"><button class="btn btn-ghost btn-sm" onclick="actObsoleto('+id+',false)">Restaurar</button></div></div>';
@@ -308,7 +310,7 @@ function _actLista(){
     '<label class="act-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar por descripción, SKU o producto…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></label>'+
     _actFiltrosCM()+
     '<span class="act-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
-    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
+    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-o" onclick="actObsoletoSel()"></button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
     ((ACT.filtro==='obs'||c.hay||c.falta)?'<div class="act-nota">'+(ACT.filtro==='obs'?'<b>Productos obsoletos:</b> ya no se venden. No entran en las propuestas de apagar o encender. Con «Restaurar» vuelven a la lista normal. Aplica a las tres sedes. ':'')+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando.':'')+'</div>':'')+
     '<div class="act-tb"><div class="act-th"><span class="act-k">'+(todoSel?'<input type="checkbox" class="act-chk" id="act-all" aria-label="Seleccionar todos" onchange="actSelTodos(this.checked)">':'')+'</span><span>Código de Tada</span><span>'+(ACT.filtro==='obs'?'Detalle':'Componentes y stock')+'</span><span></span></div><div id="act-rows">';
   vis.slice(0,ACT.max).forEach(function(x){ h+=_actFilaHtml(x); });
@@ -339,11 +341,12 @@ function _actSelUi(){
   var n=Object.keys(ACT.sel).length, bar=document.getElementById('act-sel'); if(!bar) return;
   bar.classList.toggle('on',n>0);
   var t=document.getElementById('act-sel-n'); if(t) t.textContent=n+(n===1?' seleccionado':' seleccionados');
-  var b=document.getElementById('act-sel-b'); if(b) b.textContent=ACT.filtro==='encender'?'Marcar como encendidos':'Marcar como apagados';
+  var b=document.getElementById('act-sel-b'); if(b){ b.style.display=(ACT.filtro==='apagar'||ACT.filtro==='encender')?'':'none'; b.textContent=ACT.filtro==='encender'?'Marcar como encendidos':'Marcar como apagados'; }
+  var o=document.getElementById('act-sel-o'); if(o){ o.textContent=ACT.filtro==='obs'?'Restaurar':'Marcar obsoleto'; o.className='btn btn-sm '+(ACT.filtro==='obs'?'btn-primary':'btn-ghost'); }
   var all=document.getElementById('act-all'); if(all){ var tot=_actVisibles().filter(_actElegible).length; all.checked=n>0&&n>=tot; }
 }
 function actMarcarSel(){
-  var ids=Object.keys(ACT.sel).map(Number), activo=ACT.filtro==='encender'; if(!ids.length) return;
+  var ids=Object.keys(ACT.sel).map(Number).filter(function(id){ return ACT.ev.some(function(e){ return e.r.id===id&&_actMarcable(e); }); }), activo=ACT.filtro==='encender'; if(!ids.length) return;
   var go=function(){
     ACT.sel={}; ids.forEach(function(id){ actMarcar(id,activo,false,true); });
     showToast(ids.length+(ids.length===1?' código marcado':' códigos marcados')+(activo?' como encendidos':' como apagados'),'ok'); _actSelUi();
@@ -521,6 +524,35 @@ function actObsoleto(id,val){
     }).withFailureHandler(function(e){ volver('No se pudo guardar: '+e.message); }).marcarTadaObsoleto(S.token,id,!!val);
   };
   if(val) _confirmDialog('Producto obsoleto','«'+String(r.d).slice(0,90)+'» se moverá a la sección Obsoletos y dejará de aparecer en las propuestas, en las tres sedes. Puedes restaurarlo cuando quieras.',go,'Marcar obsoleto'); else go();
+}
+
+/* obsoleto en bloque: lo seleccionado pasa a Obsoletos (o vuelve a la lista normal si se está en Obsoletos) */
+function actObsoletoSel(){
+  var val=ACT.filtro!=='obs', rs=Object.keys(ACT.sel).map(function(id){ return ACT.tada.filter(function(x){ return String(x.id)===id; })[0]; }).filter(Boolean);
+  if(!rs.length) return;
+  var go=function(){
+    var now=new Date().toISOString(), fallos=0, cola=rs.slice(), activos=0, hechos=0;
+    var prev=rs.map(function(r){ return { r:r, obs:r.obs, c:r.obsCuando, q:r.obsQuien }; });
+    ACT.local=Date.now(); ACT.sel={};
+    rs.forEach(function(r){ r.obs=val; r.obsCuando=val?now:''; r.obsQuien=val?(S.usuario||''):''; delete ACT.recien[r.id]; });
+    _actCalcular(); renderActivacion();
+    var fin=function(){
+      if(hechos<rs.length) return;
+      if(fallos){ _actCalcular(); renderActivacion(); showToast('No se pudieron guardar '+fallos+' de '+rs.length+'. Quedaron como estaban.','err'); }
+      else showToast(rs.length+(rs.length===1?' código ':' códigos ')+(val?'marcados como obsoletos. Los encuentras en «Obsoletos».':'restaurados a la lista normal.'),'ok');
+    };
+    var siguiente=function(){
+      while(activos<6&&cola.length){
+        (function(r){
+          activos++;
+          var ok=function(res){ activos--; hechos++; if(!res||!res.ok){ fallos++; var p=prev.filter(function(q){ return q.r===r; })[0]; r.obs=p.obs; r.obsCuando=p.c; r.obsQuien=p.q; } fin(); siguiente(); };
+          google.script.run.withSuccessHandler(ok).withFailureHandler(function(){ ok(null); }).marcarTadaObsoleto(S.token,r.id,val);
+        })(cola.shift());
+      }
+    };
+    siguiente();
+  };
+  if(val) _confirmDialog(rs.length===1?'Producto obsoleto':'Marcar '+rs.length+' como obsoletos','Se moverán a la sección Obsoletos y dejarán de aparecer en las propuestas, en las tres sedes. Puedes restaurarlos cuando quieras.',go,'Marcar obsoleto'); else go();
 }
 
 /* ── exportar la propuesta ── */
