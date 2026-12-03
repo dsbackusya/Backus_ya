@@ -426,6 +426,16 @@
     return { ok: true };
   });
 
+  // Quita un producto del stock de su tienda. Sus entradas, salidas y M-T ya registrados no se borran (quedan en el historial).
+  API.eliminarSKU = guard(async function (p, rowNum) {
+    var ref = _stockRows[rowNum];
+    if (!ref) return { ok: false, error: 'Recarga el stock e intenta de nuevo.' };
+    var r = await sb.from('sede_productos').delete().eq('sede_id', ref.sede_id).eq('sku', ref.sku).select('sku');
+    if (r.error) throw r.error;
+    if (!r.data || !r.data.length) return { ok: false, error: 'No tienes permiso para eliminar este producto.' };
+    return { ok: true };
+  });
+
   // Datos del Maestro de un código (SAP y precio por unidad): sirve para completar el formulario de SKU. Lo puede leer cualquier usuario.
   API.getMaestroSKU = guard(async function (p, sku) {
     var s0 = str(sku);

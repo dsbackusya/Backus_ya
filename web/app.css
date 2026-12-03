@@ -5251,3 +5251,4 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .act-pr .n{min-width:0;color:var(--text)}.act-pr .n small{display:block;color:var(--text3);font-size:11px}
 .act-pr-v{padding:14px;color:var(--text3);text-align:center}
 .act-md.sm button{padding:6px 9px;font-size:11px}
+.stk-del{color:var(--danger)}.stk-del:hover{background:color-mix(in srgb,var(--danger) 12%,transparent)}

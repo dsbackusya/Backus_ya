@@ -995,7 +995,7 @@ function stkAbrir(row){
     (e==='ng'?'<div class="stk-warn">Salieron más unidades de las que entraron. Revisa las entradas o haz un conteo.</div>':'')+
     '<div class="stk-btns">'+(tienda?'<button type="button" class="stk-b e" onclick="stkIr(\'entradas\')">'+_stkIc('<path d="M12 4v13"/><path d="M6 12l6 6 6-6"/>')+'Entrada</button><button type="button" class="stk-b s" onclick="stkIr(\'salidas\')">'+_stkIc('<path d="M12 20V7"/><path d="M6 12l6-6 6 6"/>')+'Salida</button><button type="button" class="stk-b g" onclick="stkIr(\'conteo\')">'+_stkIc('<path d="M5 9h14M5 15h14M9 4L7 20M17 4l-2 16"/>')+'Contar</button>':'')+
     '<button type="button" class="stk-b g'+(tienda?'':' w')+'" onclick="stkCerrar();abrirSKUForm('+r._row+')">'+_stkIc('<path d="M4 20h4l11-11-4-4L4 16z"/>')+'Editar SKU</button>'+
-    '<button type="button" class="stk-b g w kx" onclick="stkKx(\'m\','+r._row+')">'+_stkIc('<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>')+'Descargar kardex</button></div>'+
+    '<button type="button" class="stk-b g w kx" onclick="stkKx(\'m\','+r._row+')">'+_stkIc('<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>')+'Descargar kardex</button>'+(S&&S.rol!=='invitado'?'<button type="button" class="stk-b g w stk-del" onclick="stkEliminar('+r._row+')">'+_stkIc('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')+'Eliminar producto</button>':'')+'</div>'+
     '<div class="stk-kx" id="stk-kx-m"></div></div>';
   c.innerHTML=mb+'<div class="stk-dk">'+
     '<div class="stk-ps" style="margin:0 0 6px"><span class="sk">'+esc(r.sku)+'</span></div>'+
@@ -1009,6 +1009,7 @@ function stkAbrir(row){
     (e==='ng'?'<div class="stk-warn">Salieron más unidades de las que entraron. Revisa las entradas o haz un conteo.</div>':'')+
     '<div style="margin-top:18px"><button class="btn btn-primary" style="width:100%" onclick="stkCerrar();abrirSKUForm('+r._row+')">Editar SKU</button></div>'+
     '<div style="margin-top:10px"><button type="button" class="stk-kxb" onclick="stkKx(\'d\','+r._row+')">'+_stkIc('<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/>')+'Descargar kardex</button></div>'+
+    (S&&S.rol!=='invitado'?'<div style="margin-top:10px"><button type="button" class="stk-kxb stk-del" onclick="stkEliminar('+r._row+')">'+_stkIc('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')+'Eliminar producto</button></div>':'')+
     '<div class="stk-kx" id="stk-kx-d"></div></div>';
   document.getElementById('stk-dr').classList.add('on');
   var dm=document.getElementById('stk-dim'); if(dm) dm.classList.add('on');
@@ -1249,6 +1250,20 @@ function _stkDibujar(r,d){
   var base=v[N-7], pc=base!==0?Math.round((v[N]-base)/Math.abs(base)*100):null;
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none"><defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9A86F2" stop-opacity=".5"/><stop offset="1" stop-color="#9A86F2" stop-opacity="0"/></linearGradient></defs><path d="'+dd+' L'+W+','+H+' L0,'+H+' Z" fill="url(#'+id+')"/><path d="'+dd+'" fill="none" stroke="#9A86F2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>'+
     '<div class="stk-cl"><span>hace 30 días</span>'+(pc===null?'':'<span>'+(pc>=0?'▲ +':'▼ ')+pc+'% en 7 días</span>')+'<span>hoy</span></div>';
+}
+/* eliminar un producto del stock: pide confirmación y avisa si tiene movimientos (esos quedan guardados) */
+function stkEliminar(row){
+  var r=(DATA.stock||[]).filter(function(x){return x._row===row;})[0]; if(!r) return;
+  var mov=(r.entradas||r.salidas||r.mt)?' Tiene movimientos registrados (entradas '+fmt(r.entradas)+', salidas '+fmt(r.salidas)+', M-T '+fmt(r.mt)+'): se conservan en el historial, pero el producto deja de aparecer en Stock.':'';
+  _confirmDialog('Eliminar producto','«'+String(r.desc).slice(0,90)+'» (SKU '+r.sku+') se quitará del stock'+(r.sede?' de '+r.sede:'')+'.'+mov+' Esta acción no se puede deshacer.',function(){
+    google.script.run
+      .withSuccessHandler(function(res){
+        if(!res||!res.ok){ showToast((res&&res.error)||'No se pudo eliminar el producto','err'); return; }
+        stkCerrar(); reloadPage('stock'); showToast('Producto eliminado: '+r.sku,'ok');
+      })
+      .withFailureHandler(function(e){ showToast('No se pudo eliminar: '+e.message,'err'); })
+      .eliminarSKU(S.token,row);
+  },'Eliminar');
 }
 function stkCerrar(){
   var d=document.getElementById('stk-dr'), abierto=!!(d&&d.classList.contains('on'));
