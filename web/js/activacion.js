@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, umbralU:{}, modo:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, umbralU:{}, modo:{}, modoSku:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -83,9 +83,9 @@ function _actPiezas(d){
   return String(d).split(/\s\+\s/).map(function(p){ return { txt:p.trim(), m:_actBuscar(p) }; }).filter(function(p){ return p.txt; });
 }
 /* cada categoría se mide en packs completos (stock ÷ unidades por pack) o en unidades sueltas; el modo y el mínimo se guardan por separado */
-function _actModo(cat){ var m=ACT.modo[cat]; if((m===undefined||m==='')&&cat!=='CERVEZAS'&&cat!=='*') m=ACT.modo['*']; return m==='u'?'u':'p'; }
-function _actNeed(cat){
-  var m=_actModo(cat), st=m==='u'?ACT.umbralU:ACT.umbral, v=st[cat];
+function _actModo(cat,sku){ if(sku&&ACT.modoSku[sku]) return ACT.modoSku[sku]==='u'?'u':'p'; var m=ACT.modo[cat]; if((m===undefined||m==='')&&cat!=='CERVEZAS'&&cat!=='*') m=ACT.modo['*']; return m==='u'?'u':'p'; }
+function _actNeed(cat,mm){
+  var m=mm||_actModo(cat), st=m==='u'?ACT.umbralU:ACT.umbral, v=st[cat];
   if(v===undefined||v===null||v===''){ v=(cat==='CERVEZAS')?(m==='u'?1:4):((cat!=='*'&&st['*']!==undefined)?st['*']:1); }
   return Math.max(0,Number(v)||0);
 }
@@ -105,7 +105,7 @@ function _actEvaluar(row){
     if(!c.sku){ sin++; return; }
     var s=ACT.stk[c.sku]; c.cat=s?s.cat:''; c.desc=s?s.desc:''; c.enStock=!!s;
     if(!s){ sin++; c.noStock=true; return; }   // el SKU del Maestro no existe en el stock de la sede (ej. «CAJA»): se revisa a mano
-    c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.modo=_actModo(c.cat); c.need=_actNeed(c.cat); c.cant=c.modo==='u'?c.units:c.packs; c.ok=c.cant>=c.need&&c.units>=(c.factor||1);
+    c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.modo=_actModo(c.cat,c.sku); c.need=_actNeed(c.cat,c.modo); c.cant=c.modo==='u'?c.units:c.packs; c.ok=c.cant>=c.need&&c.units>=(c.factor||1);
     if(!c.ok) falta.push(c);
   });
   var ok=!falta.length, on=row.on===true, accion;
@@ -131,7 +131,7 @@ function loadActivacion(){
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
     if(res.tc&&res.tc.ok&&res.tc.filas.length){ ACT.tada=res.tc.filas; ACT.fechaDb=res.tc.fecha||''; }
-    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.ign=!!_actLeer('ign',false);
+    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.modoSku=_actLeer('modosku',{})||{}; ACT.ign=!!_actLeer('ign',false);
     ACT.max=120; ACT.incl=false;
     if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
       fetch('data/tada_inventario.json').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.json(); })
@@ -187,12 +187,40 @@ function _actRegalosN(){
 }
 function _actStepHtml(k,v,sm){ return '<div class="act-step'+(sm?' sm':'')+'" data-k="'+esc(k)+'"><button type="button" aria-label="Menos" onclick="actStep(this,-1)">−</button><output>'+v+'</output><button type="button" aria-label="Más" onclick="actStep(this,1)">+</button></div>'; }
 function _actModoHtml(k){ var m=_actModo(k); return '<div class="act-md" role="group" aria-label="Medir en" data-k="'+esc(k)+'"><button type="button" class="'+(m==='p'?'on':'')+'" aria-pressed="'+(m==='p')+'" onclick="actModo(this,\'p\')">Packs</button><button type="button" class="'+(m==='u'?'on':'')+'" aria-pressed="'+(m==='u')+'" onclick="actModo(this,\'u\')">Unid.</button></div>'; }
+/* productos de una categoría (los SKU que usan los códigos de Tada) y su modo propio: Auto = como la categoría */
+function _actProdsCat(k){
+  var m={}; ACT.ev.forEach(function(x){ if(x.r.obs) return; x.v.comps.forEach(function(c){ if(c.ign||!c.sku||c.noStock||c.cat!==k) return; if(!m[c.sku]) m[c.sku]={ sku:c.sku, n:c.desc||c.bees||c.txt, u:c.units, pk:c.pk }; }); });
+  return Object.keys(m).map(function(q){ return m[q]; }).sort(function(a,b){ return String(a.n).localeCompare(String(b.n),'es'); });
+}
+function _actProdRows(k){
+  var q=_actNorm(ACT.pq[k]||''), cm=_actModo(k);
+  var l=_actProdsCat(k).filter(function(p){ return !q||_actNorm(p.n+' '+p.sku).indexOf(q)>=0; });
+  if(!l.length) return '<div class="act-pr-v">Ningún producto con ese texto.</div>';
+  return l.map(function(p){
+    var o=ACT.modoSku[p.sku]||'a', bt=function(v,t){ return '<button type="button" class="'+(o===v?'on':'')+'" aria-pressed="'+(o===v)+'" onclick="actModoSku(this,\''+v+'\')">'+t+'</button>'; };
+    return '<div class="act-pr" data-sku="'+esc(p.sku)+'"><div class="n">'+esc(p.n)+'<small>SKU '+esc(p.sku)+' · stock '+p.u+' u. · pack de '+p.pk+'</small></div><div class="act-md sm" role="group" aria-label="Medir en">'+bt('a','Auto')+bt('p','Packs')+bt('u','Unid.')+'</div></div>';
+  }).join('');
+}
+function _actProdsHtml(k){
+  return '<div class="act-pr-h"><input class="inp" type="search" placeholder="Buscar producto de '+esc(k)+'…" aria-label="Buscar producto" value="'+esc(ACT.pq[k]||'')+'" oninput="actProdQ(this,this.value)"><small>Auto sigue a la categoría ('+(_actModo(k)==='u'?'Unid.':'Packs')+'). Mínimo en packs: <b>'+_actNeed(k,'p')+'</b> · en unidades: <b>'+_actNeed(k,'u')+'</b></small></div><div class="act-pr-l">'+_actProdRows(k)+'</div>';
+}
+function actProdTog(btn){ var k=btn.closest('.act-cat').getAttribute('data-k'); ACT.catProd[k]=!ACT.catProd[k]; renderActivacion(); }
+function actProdQ(inp,v){ var w=inp.closest('.act-prods'), k=w.getAttribute('data-k'); ACT.pq[k]=v; w.querySelector('.act-pr-l').innerHTML=_actProdRows(k); }
+function actModoSku(btn,m){
+  var w=btn.closest('.act-pr'), k=btn.closest('.act-prods').getAttribute('data-k'), sku=w.getAttribute('data-sku');
+  if(m==='a') delete ACT.modoSku[sku]; else ACT.modoSku[sku]=m;
+  _actGuardar('modosku',ACT.modoSku); _actCalcular();
+  Array.prototype.forEach.call(w.querySelectorAll('.act-md button'),function(b,i){ var on=['a','p','u'][i]===m; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
+  var pb=btn.closest('.act-prods').previousElementSibling.querySelector('.act-pb'), np=_actProdsCat(k).filter(function(q){ return ACT.modoSku[q.sku]; }).length;
+  if(pb) pb.innerHTML='Productos'+(np?' <i>'+np+'</i>':'');
+  _actLista(); _actFlash();
+}
 function _actTopHtml(){
   var tienda=_actSede(), todas=ACT.tada||[], vivas=todas.filter(function(r){ return !r.obs; }), n=vivas.length, nobs=todas.length-n, cc=_actCatCuentas();
   var act=vivas.filter(function(r){ return r.on===true; }).length, apa=vivas.filter(function(r){ return r.on===false; }).length, sd=n-act-apa;
   var meta=n?'<span><em>'+n+'</em> códigos</span>'+(sd===n?'<span>Estado en Tada: sin dato</span>':'<span><em>'+act+'</em> activos en Tada</span><span><em>'+apa+'</em> apagados</span>')+(nobs?'<span><em>'+nobs+'</em> obsoletos</span>':''):'<span>Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».</span>';
   var otras=Object.keys(cc.cat).filter(function(k){ return k!=='CERVEZAS'; }).sort(function(a,b){ return cc.cat[b]-cc.cat[a]; });
-  var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; return '<div class="act-cat"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small>'+_actModoHtml(k)+_actStepHtml(k,_actNeed(k),true)+'</div>'; }).join('');
+  var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; var np=_actProdsCat(k).filter(function(q){ return ACT.modoSku[q.sku]; }).length, ab=!!ACT.catProd[k]; return '<div class="act-cat" data-k="'+esc(k)+'"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small><button type="button" class="act-pb'+(ab?' on':'')+'" aria-expanded="'+ab+'" onclick="actProdTog(this)">Productos'+(np?' <i>'+np+'</i>':'')+'</button>'+_actModoHtml(k)+_actStepHtml(k,_actNeed(k),true)+'</div>'+(ab?'<div class="act-prods" data-k="'+esc(k)+'">'+_actProdsHtml(k)+'</div>':''); }).join('');
   var reg=_actRegalosN();
   return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
       '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
