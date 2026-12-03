@@ -690,12 +690,16 @@ function loadStock(){
     .getStock(S.token, force);
 }
 
+/* _STK_KEEP: al guardar o eliminar un producto se vuelve a dibujar el stock pero se conservan la búsqueda, los filtros y la posición */
+var _STK_KEEP=false;
+function _stkVal(id){ var e=document.getElementById(id); return e?e.value:''; }
 function renderStock(r){
   if(_handleExpired(r,'stock-root')) return;
   if(!r||!r.ok){errBox('stock-root',r?r.error:'Error desconocido');return;}
+  var keep=_STK_KEEP&&!!document.getElementById('stock-busq'); _STK_KEEP=false;
+  var sv=keep?{ q:_stkVal('stock-busq'), qm:_stkVal('stock-busq-m'), cat:_stkVal('stock-cat'), mar:_stkVal('stock-mar'), y:window.scrollY }:null;
   DATA.stock=r.data;
-  _STOCK_ESTADO_FILTRO=''; // resetear filtro de estado al recibir datos frescos
-  _STK_CAT='';
+  if(!keep){ _STOCK_ESTADO_FILTRO=''; _STK_CAT=''; } // resetear filtro de estado al recibir datos frescos
   var rows=r.data;
   var conStock=rows.filter(function(x){return x.stock>0;}).length;
   var sinStock=rows.filter(function(x){return x.stock===0;}).length;
@@ -785,8 +789,13 @@ function renderStock(r){
     var dm=document.createElement('div'); dm.id='stk-dim'; dm.onclick=stkCerrar; document.body.appendChild(dm);
   }
   stkCerrar();
+  if(sv){
+    var put=function(id,v){ var e=document.getElementById(id); if(!e||!v) return; if(e.tagName==='SELECT'&&![].some.call(e.options,function(o){return o.value===v;})) return; e.value=v; };
+    put('stock-busq',sv.q); put('stock-busq-m',sv.qm); put('stock-cat',sv.cat); put('stock-mar',sv.mar);
+    ['todos','con','sin','neg'].forEach(function(k){ var b=document.getElementById('sbtn-'+k); if(b) b.classList.toggle('active',_STOCK_ESTADO_FILTRO===''?k==='todos':k===_STOCK_ESTADO_FILTRO); });
+  }
   filterStock();
-  stkAnim();
+  if(sv) window.scrollTo(0,sv.y); else stkAnim();
 }
 
 function setStockFiltroEstado(val){
@@ -1259,7 +1268,7 @@ function stkEliminar(row){
     google.script.run
       .withSuccessHandler(function(res){
         if(!res||!res.ok){ showToast((res&&res.error)||'No se pudo eliminar el producto','err'); return; }
-        stkCerrar(); reloadPage('stock'); showToast('Producto eliminado: '+r.sku,'ok');
+        stkCerrar(); _STK_KEEP=true; renderStock({ok:true,data:(DATA.stock||[]).filter(function(x){return x!==r;})}); showToast('Producto eliminado: '+r.sku,'ok');
       })
       .withFailureHandler(function(e){ showToast('No se pudo eliminar: '+e.message,'err'); })
       .eliminarSKU(S.token,row);
@@ -1684,7 +1693,7 @@ function guardarSKU(otro){
         libera();
         if(!r.ok){ _skErr(r.error); return; }
         aviso(r);
-        reloadPage('stock');
+        _STK_KEEP=true; reloadPage('stock');
         SK.fin=true; skExito();
       })
       .withFailureHandler(function(e){ libera(); _skErr(e.message); })
@@ -1697,7 +1706,7 @@ function guardarSKU(otro){
         aviso(r);
         // El código recién creado cuenta como repetido si se vuelve a escribir sin cerrar el formulario
         SKU_CACHE.push({sku:lovis,desc:desc,marca:fila.marca,categoria:fila.categoria,_row:-1,sede:SK.sede||''});
-        reloadPage('stock');
+        _STK_KEEP=true; reloadPage('stock');
         if(otro){ showToast('SKU '+lovis+' creado','ok'); skOtro(); }
         else { SK.fin=true; skExito(); }
       })
