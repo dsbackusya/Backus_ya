@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, umbralU:{}, modo:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -82,7 +82,14 @@ function _actPiezas(d){
   if(whole&&whole.tipo==='exacto') return [{ txt:d, m:whole }];
   return String(d).split(/\s\+\s/).map(function(p){ return { txt:p.trim(), m:_actBuscar(p) }; }).filter(function(p){ return p.txt; });
 }
-function _actNeed(cat){ var v=ACT.umbral[cat]; if(v===undefined||v===null||v===''){ v=(cat==='CERVEZAS')?4:((cat!=='*'&&ACT.umbral['*']!==undefined)?ACT.umbral['*']:1); } return Math.max(0,Number(v)||0); }
+/* cada categoría se mide en packs completos (stock ÷ unidades por pack) o en unidades sueltas; el modo y el mínimo se guardan por separado */
+function _actModo(cat){ var m=ACT.modo[cat]; if((m===undefined||m==='')&&cat!=='CERVEZAS'&&cat!=='*') m=ACT.modo['*']; return m==='u'?'u':'p'; }
+function _actNeed(cat){
+  var m=_actModo(cat), st=m==='u'?ACT.umbralU:ACT.umbral, v=st[cat];
+  if(v===undefined||v===null||v===''){ v=(cat==='CERVEZAS')?(m==='u'?1:4):((cat!=='*'&&st['*']!==undefined)?st['*']:1); }
+  return Math.max(0,Number(v)||0);
+}
+function _actUni(m){ return m==='u'?'u.':'packs'; }
 function _actEvaluar(row){
   var ov=ACT.ov[_actNorm(row.d)]||{}, oc=ov.c||{}, comps=[], falta=[], sin=0;
   _actPiezas(row.d).forEach(function(p){
@@ -98,7 +105,7 @@ function _actEvaluar(row){
     if(!c.sku){ sin++; return; }
     var s=ACT.stk[c.sku]; c.cat=s?s.cat:''; c.desc=s?s.desc:''; c.enStock=!!s;
     if(!s){ sin++; c.noStock=true; return; }   // el SKU del Maestro no existe en el stock de la sede (ej. «CAJA»): se revisa a mano
-    c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.need=_actNeed(c.cat); c.ok=c.packs>=c.need&&c.units>=(c.factor||1);
+    c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.modo=_actModo(c.cat); c.need=_actNeed(c.cat); c.cant=c.modo==='u'?c.units:c.packs; c.ok=c.cant>=c.need&&c.units>=(c.factor||1);
     if(!c.ok) falta.push(c);
   });
   var ok=!falta.length, on=row.on===true, accion;
@@ -124,7 +131,7 @@ function loadActivacion(){
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
     if(res.tc&&res.tc.ok&&res.tc.filas.length){ ACT.tada=res.tc.filas; ACT.fechaDb=res.tc.fecha||''; }
-    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.ign=!!_actLeer('ign',false);
+    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.ign=!!_actLeer('ign',false);
     ACT.max=120; ACT.incl=false;
     if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
       fetch('data/tada_inventario.json').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.json(); })
@@ -179,21 +186,22 @@ function _actRegalosN(){
   var u={}; ACT.ev.forEach(function(x){ if(x.r.obs) return; x.v.comps.forEach(function(c){ if(c.auto||(!c.sku&&!c.ign&&ACT_REGALO.test(c.txt))) u[_actNorm(c.txt)]=1; }); }); return Object.keys(u).length;
 }
 function _actStepHtml(k,v,sm){ return '<div class="act-step'+(sm?' sm':'')+'" data-k="'+esc(k)+'"><button type="button" aria-label="Menos" onclick="actStep(this,-1)">−</button><output>'+v+'</output><button type="button" aria-label="Más" onclick="actStep(this,1)">+</button></div>'; }
+function _actModoHtml(k){ var m=_actModo(k); return '<div class="act-md" role="group" aria-label="Medir en" data-k="'+esc(k)+'"><button type="button" class="'+(m==='p'?'on':'')+'" aria-pressed="'+(m==='p')+'" onclick="actModo(this,\'p\')">Packs</button><button type="button" class="'+(m==='u'?'on':'')+'" aria-pressed="'+(m==='u')+'" onclick="actModo(this,\'u\')">Unid.</button></div>'; }
 function _actTopHtml(){
   var tienda=_actSede(), todas=ACT.tada||[], vivas=todas.filter(function(r){ return !r.obs; }), n=vivas.length, nobs=todas.length-n, cc=_actCatCuentas();
   var act=vivas.filter(function(r){ return r.on===true; }).length, apa=vivas.filter(function(r){ return r.on===false; }).length, sd=n-act-apa;
   var meta=n?'<span><em>'+n+'</em> códigos</span>'+(sd===n?'<span>Estado en Tada: sin dato</span>':'<span><em>'+act+'</em> activos en Tada</span><span><em>'+apa+'</em> apagados</span>')+(nobs?'<span><em>'+nobs+'</em> obsoletos</span>':''):'<span>Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».</span>';
   var otras=Object.keys(cc.cat).filter(function(k){ return k!=='CERVEZAS'; }).sort(function(a,b){ return cc.cat[b]-cc.cat[a]; });
-  var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; return '<div class="act-cat"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small>'+_actStepHtml(k,_actNeed(k),true)+'</div>'; }).join('');
+  var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; return '<div class="act-cat"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small>'+_actModoHtml(k)+_actStepHtml(k,_actNeed(k),true)+'</div>'; }).join('');
   var reg=_actRegalosN();
   return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
       '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
       '<div class="act-bt">'+(n&&!ACT.incl?'<button type="button" class="btn btn-ghost btn-sm" onclick="actAgregarUno()">Agregar uno</button>':'')+'<label class="btn btn-primary btn-sm act-file">'+(n&&!ACT.incl?'Agregar productos':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></div></section>'+
-    '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rl"><span>Reglas:</span><span>Cervezas <b id="act-rs-c">'+_actNeed('CERVEZAS')+'</b> packs</span><i class="act-sep"></i><span>Resto <b id="act-rs-r">'+_actNeed('*')+'</b></span><i class="act-sep"></i><span>Regalos: <b id="act-rs-g">'+(ACT.ign?'se ignoran':'se evalúan')+'</b></span><span class="act-saved" id="act-saved" role="status">Guardado ✓</span><span class="act-sp"></span>'+
-      '<button type="button" class="btn btn-ghost btn-sm" id="act-rl-b" aria-expanded="'+(ACT.reglasAbierto?'true':'false')+'" aria-controls="act-rl-ed" title="Todos los componentes deben tener al menos estos packs completos (packs = stock ÷ unidades por pack del SKU, igual que en Stock actual)" onclick="actReglas()">'+(ACT.reglasAbierto?'Cerrar':'Editar reglas')+'</button></div>'+
+    '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rl"><span>Reglas:</span><span>Cervezas <b id="act-rs-c">'+_actNeed('CERVEZAS')+' '+_actUni(_actModo('CERVEZAS'))+'</b></span><i class="act-sep"></i><span>Resto <b id="act-rs-r">'+_actNeed('*')+' '+_actUni(_actModo('*'))+'</b></span><i class="act-sep"></i><span>Regalos: <b id="act-rs-g">'+(ACT.ign?'se ignoran':'se evalúan')+'</b></span><span class="act-saved" id="act-saved" role="status">Guardado ✓</span><span class="act-sp"></span>'+
+      '<button type="button" class="btn btn-ghost btn-sm" id="act-rl-b" aria-expanded="'+(ACT.reglasAbierto?'true':'false')+'" aria-controls="act-rl-ed" title="Cada categoría se mide en packs completos (stock ÷ unidades por pack del SKU) o en unidades sueltas. Todos los componentes deben llegar al mínimo." onclick="actReglas()">'+(ACT.reglasAbierto?'Cerrar':'Editar reglas')+'</button></div>'+
       '<div class="act-rl-ed'+(ACT.reglasAbierto?' on':'')+'" id="act-rl-ed"><div class="act-main">'+
-        '<div class="act-rule"><div class="n"><b>Cervezas</b><small>'+cc.cerv+' códigos</small></div>'+_actStepHtml('CERVEZAS',_actNeed('CERVEZAS'))+'</div>'+
-        '<div class="act-rule"><div class="n"><b>Resto de categorías</b><small>'+cc.resto+' códigos</small></div>'+_actStepHtml('*',_actNeed('*'))+'</div>'+
+        '<div class="act-rule"><div class="n"><b>Cervezas</b><small>'+cc.cerv+' códigos</small></div><div class="act-ctl">'+_actModoHtml('CERVEZAS')+_actStepHtml('CERVEZAS',_actNeed('CERVEZAS'))+'</div></div>'+
+        '<div class="act-rule"><div class="n"><b>Resto de categorías</b><small>'+cc.resto+' códigos</small></div><div class="act-ctl">'+_actModoHtml('*')+_actStepHtml('*',_actNeed('*'))+'</div></div>'+
         '<div class="act-rule g"><div class="n"><b>Ignorar regalos sin SKU</b><small>Polo, vasos, shaker, cooler… · '+(reg?'afectaría a '+reg+(reg===1?' componente':' componentes'):'ninguno por ahora')+'</small></div><button type="button" class="act-sw" id="act-sw" role="switch" aria-checked="'+(ACT.ign?'true':'false')+'" aria-label="Ignorar regalos y accesorios sin SKU" onclick="actIgnorar(this.getAttribute(\'aria-checked\')!==\'true\')"></button></div>'+
         (otras.length?'<button type="button" class="act-dis" id="act-dis" aria-expanded="'+(ACT.catAbierto?'true':'false')+'" aria-controls="act-cats" onclick="actCats()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>Por categoría <span>· '+otras.length+' más</span></button>':'')+
       '</div>'+
@@ -219,16 +227,21 @@ function actReglas(){
 }
 function _actResumenReglas(){
   var c=document.getElementById('act-rs-c'), r=document.getElementById('act-rs-r'), g=document.getElementById('act-rs-g');
-  if(c) c.textContent=_actNeed('CERVEZAS'); if(r) r.textContent=_actNeed('*'); if(g) g.textContent=ACT.ign?'se ignoran':'se evalúan';
+  if(c) c.textContent=_actNeed('CERVEZAS')+' '+_actUni(_actModo('CERVEZAS')); if(r) r.textContent=_actNeed('*')+' '+_actUni(_actModo('*')); if(g) g.textContent=ACT.ign?'se ignoran':'se evalúan';
 }
 function _actFlash(){ var e=document.getElementById('act-saved'); if(!e) return; e.classList.add('on'); clearTimeout(ACT._ft); ACT._ft=setTimeout(function(){ e.classList.remove('on'); },1400); }
 /* − / + de las reglas: guarda en este navegador y recalcula sin redibujar la parte superior */
 function actStep(btn,d){
   var st=btn.closest('.act-step'), k=st.getAttribute('data-k'), out=st.querySelector('output');
   var v=Math.max(0,Math.min(99,(parseInt(out.textContent,10)||0)+d)); out.textContent=v;
-  ACT.umbral[k]=v; _actGuardar('umbral',ACT.umbral); _actCalcular();
-  if(k==='*'){ Array.prototype.forEach.call(document.querySelectorAll('.act-cat .act-step'),function(s){ var c=s.getAttribute('data-k'); if(ACT.umbral[c]===undefined) s.querySelector('output').textContent=v; }); }
+  if(_actModo(k)==='u'){ ACT.umbralU[k]=v; _actGuardar('umbralu',ACT.umbralU); } else { ACT.umbral[k]=v; _actGuardar('umbral',ACT.umbral); } _actCalcular();
+  if(k==='*'){ Array.prototype.forEach.call(document.querySelectorAll('.act-cat .act-step'),function(s){ s.querySelector('output').textContent=_actNeed(s.getAttribute('data-k')); }); }
   _actResumenReglas(); _actLista(); _actFlash();
+}
+/* cambiar entre packs y unidades de una categoría (o de «Resto») */
+function actModo(btn,m){
+  var k=btn.closest('.act-md').getAttribute('data-k'); if(_actModo(k)===m) return;
+  ACT.modo[k]=m; _actGuardar('modo',ACT.modo); _actCalcular(); renderActivacion(); _actFlash();
 }
 function actCats(){
   ACT.catAbierto=!ACT.catAbierto;
@@ -371,13 +384,13 @@ function actMarcar(id,activo,deshacer,silencioso){
 }
 function actDeshacer(id){ var r=ACT.tada.filter(function(x){ return x.id===id; })[0]; if(r) actMarcar(id,!r.on,true); }
 function _actFmtP(n){ n=Math.round(n*100)/100; return String(n); }
-function _actCorto(c){ return (c.desc||c.bees||c.txt)+' ('+c.units+' u. = '+_actFmtP(c.packs)+' de '+c.need+' packs)'; }
+function _actCorto(c){ return (c.desc||c.bees||c.txt)+' ('+(c.modo==='u'?c.units+' de '+c.need+' u.':c.units+' u. = '+_actFmtP(c.packs)+' de '+c.need+' packs')+')'; }
 function _actCompHtml(c){
   if(c.ign) return '<div class="act-cp ig"><span class="n">'+esc(c.txt)+'</span><em>'+(c.auto?'Regalo, ignorado':'Ignorado')+'</em></div>';
   if(!c.sku) return '<div class="act-cp sn"><span class="n">'+esc(c.txt)+'</span><em class="w">Sin SKU · Edita para asignarlo</em></div>';
   if(c.noStock) return '<div class="act-cp sn"><span class="n">'+esc(c.bees||c.txt)+'</span><em class="w">SKU '+esc(c.sku)+' fuera del stock · Edita</em></div>';
-  var f=c.need>0?Math.min(c.packs/c.need,1):1, tag=c.tipo==='aprox'?'aprox.':c.tipo==='manual'?'manual':'';
-  return '<div class="act-cp '+(c.ok?'ok':'no')+'" title="SKU '+esc(c.sku)+' · stock '+c.units+' u. · pack de '+c.pk+' u. · el código pide '+c.factor+' u."><span class="n">'+esc(c.desc||c.bees||c.txt)+(tag?'<small>'+tag+'</small>':'')+'</span><span class="t"><i style="transform:scaleX('+f+')"></i></span><em>'+_actFmtP(c.packs)+' / '+c.need+' packs<small>'+c.units+' u. · pack de '+c.pk+'</small></em></div>';
+  var f=c.need>0?Math.min(c.cant/c.need,1):1, tag=c.tipo==='aprox'?'aprox.':c.tipo==='manual'?'manual':'';
+  return '<div class="act-cp '+(c.ok?'ok':'no')+'" title="SKU '+esc(c.sku)+' · stock '+c.units+' u. · pack de '+c.pk+' u. · el código pide '+c.factor+' u."><span class="n">'+esc(c.desc||c.bees||c.txt)+(tag?'<small>'+tag+'</small>':'')+'</span><span class="t"><i style="transform:scaleX('+f+')"></i></span><em>'+(c.modo==='u'?c.units+' / '+c.need+' u.':_actFmtP(c.packs)+' / '+c.need+' packs')+'<small>'+(c.modo==='u'?'por unidades':c.units+' u. · pack de '+c.pk)+'</small></em></div>';
 }
 function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.sel={}; ACT.max=120; _actLista(); }
 function actBuscarQ(v){ ACT.q=v; ACT.max=120; _actLista(); var i=document.querySelector('#act-lista .act-srch input'); if(i){ i.focus(); var n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } }

@@ -5234,3 +5234,9 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 @media (prefers-reduced-motion:reduce){.act-chip,.act-pop,.act-selbar,.act-menu,.act-bs .act-ico{transition:none}.act-rl-ed.on{animation:none}}
 
 .act-tb2{overflow:visible}
+.act-ctl{display:flex;align-items:center;gap:10px}
+.act-md{display:inline-flex;padding:2px;border:1px solid var(--border2);border-radius:9px;background:var(--bg)}
+.act-md button{border:0;background:none;color:var(--text3);font:500 12px/1 'Inter',sans-serif;padding:7px 10px;border-radius:7px;cursor:pointer;transition:background-color 160ms cubic-bezier(.23,1,.32,1),color 160ms cubic-bezier(.23,1,.32,1),transform 140ms cubic-bezier(.23,1,.32,1)}
+.act-md button:active{transform:scale(.95)}
+.act-md button.on{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--border2)}
+.act-cat{grid-template-columns:minmax(0,1fr) 110px auto auto}
