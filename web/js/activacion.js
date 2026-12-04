@@ -730,11 +730,13 @@ function actTadaAbrir(ov){
   var l=_actTadaLista(), haySel=!ACT._tadaOv&&Object.keys(ACT.sel).length>0, ext=!!ACT.ext, V=_actTadaVerbo();
   if(ACT._tadaOv&&!l.length){ var enc0=ACT._tadaOv.acc==='encender'; ACT._tadaOv=null; showToast('Guardado. En Tada ya estaban '+(enc0?'encendidos':'apagados')+': no hay nada que cambiar.','ok'); return; }
   window.postMessage({ tipo:'tada-ext-ping' },location.origin);
+  if(!ext){ [500,1400].forEach(function(ms){ setTimeout(function(){ if(!ACT.ext) window.postMessage({ tipo:'tada-ext-ping' },location.origin); },ms); }); }   /* la extensión puede tardar en contestar */
   var m=document.createElement('div'); m.id='act-tada'; m.className='act-mod'; m.setAttribute('role','dialog'); m.setAttribute('aria-label',V+' en Tada');
   var cuerpo=ext
     ? '<ol><li>Pulsa <b>Enviar a Tada</b>.</li><li>Abre <b>Tada → Inventario</b>: aparece un botón violeta, <b>'+V+' en Tada</b>.</li><li>Pulsa el botón violeta y luego <b>'+V+'</b>: se hace directo, uno por uno.</li><li>Al terminar, los códigos se marcan solos aquí como '+(V==='Activar'?'activados':'desactivados')+'.</li></ol>'+
       '<div class="act-tpb"><button type="button" class="btn btn-primary" onclick="actTadaEnviar()"'+(l.length?'':' disabled')+'>Enviar a Tada</button><a class="btn btn-ghost" href="https://seller.tadadelivery.com.pe/v2/inventory" target="_blank" rel="noopener">Abrir Tada</a><small id="act-tada-m" role="status"></small></div>'
-    : '<p class="act-tpn">Para hacerlo sin pegar nada, instala la extensión (una sola vez): <b>1)</b> <a href="data/tada-desactivar-extension.zip" download>descárgala</a> y descomprime la carpeta; <b>2)</b> en Chrome abre <b>chrome://extensions</b>, activa <b>Modo de desarrollador</b>; <b>3)</b> pulsa <b>Cargar descomprimida</b> y elige la carpeta; <b>4)</b> recarga esta página.</p>'+
+    : '<div class="act-tpn act-tpr0"><b>¿Ya tienes la extensión?</b> Si la instalaste o la recargaste con esta página abierta, la página aún no la ve. <button type="button" class="btn btn-primary btn-sm" onclick="actTadaRecargar()">Recargar y enviar</button></div>'+
+      '<p class="act-tpn">Para hacerlo sin pegar nada, instala la extensión (una sola vez): <b>1)</b> <a href="data/tada-desactivar-extension.zip" download>descárgala</a> y descomprime la carpeta; <b>2)</b> en Chrome abre <b>chrome://extensions</b>, activa <b>Modo de desarrollador</b>; <b>3)</b> pulsa <b>Cargar descomprimida</b> y elige la carpeta; <b>4)</b> recarga esta página.</p>'+
       '<details class="act-tpd"><summary>O usa el script (sin instalar nada)</summary><ol><li>Pulsa <b>Copiar script</b>.</li><li>Abre <b>Tada → Inventario</b> (con tu sesión), pulsa <b>F12</b> y entra a la pestaña <b>Consola</b>.</li><li>Pega con <b>Ctrl+V</b> y <b>Enter</b>. Si Chrome pide escribir <b>allow pasting</b>, escríbelo y vuelve a pegar.</li><li>En el panel pulsa <b>'+V+'</b>: se hace directo.</li></ol>'+
       '<div class="act-tpb"><button type="button" class="btn btn-ghost" id="act-tada-c" onclick="actTadaCopiar()"'+(l.length?'':' disabled')+'>Copiar script</button><small id="act-tada-m" role="status"></small></div>'+
       '<div class="act-tpr"><label for="act-tada-r">Al terminar, pulsa «Copiar resultado» en Tada y pégalo aquí:</label><textarea id="act-tada-r" rows="3" placeholder="Pega aquí el resultado"></textarea><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaResultado()">Marcar como desactivados</button></div></details>';
@@ -766,6 +768,12 @@ function _actTadaSinRespuesta(){
   var b=document.createElement('button'); b.type='button'; b.className='btn btn-primary btn-sm'; b.textContent='Recargar y reenviar';
   b.onclick=function(){ try{ sessionStorage.setItem('act-tada-pend',JSON.stringify({ p:pay, t:Date.now() })); }catch(e){} location.reload(); };
   m.appendChild(b);
+}
+/* «Recargar y enviar»: recarga la página para que vea la extensión y, al presentarse, manda la lista de este momento */
+function actTadaRecargar(){
+  var l=_actTadaLista();
+  try{ if(l.length) sessionStorage.setItem('act-tada-pend',JSON.stringify({ p:{ tipo:'tada-ext-lista', accion:_actTadaAcc(), lista:l.map(function(x){ return x.r.d; }) }, t:Date.now() })); }catch(e){}
+  location.reload();
 }
 /* tras recargar por falta de respuesta, el envío pendiente sale solo en cuanto la extensión se presenta */
 function _actTadaPendiente(){
