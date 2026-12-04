@@ -19,8 +19,13 @@ function _actLeer(k,def){ try{ var v=localStorage.getItem(_actKey(k)); return v?
 function _actGuardar(k,v){ try{ localStorage.setItem(_actKey(k),JSON.stringify(v)); return true; }catch(e){ return false; } }
 
 /* ── normalización de nombres ── */
+var _ACT_NC=new Map();   // memoria de normalizaciones: los mismos textos se normalizan miles de veces en cada recálculo
 function _actNorm(s){
   s=String(s==null?'':s);
+  var h=_ACT_NC.get(s); if(h!==undefined) return h;
+  h=_actNormRaw(s); if(_ACT_NC.size>20000) _ACT_NC.clear(); _ACT_NC.set(s,h); return h;
+}
+function _actNormRaw(s){
   s=s.replace(/Ã­/g,'í').replace(/Ã±/g,'ñ').replace(/Ã³/g,'ó').replace(/Ã©/g,'é').replace(/Ã¡/g,'á').replace(/Ãº/g,'ú').replace(/Ã¼/g,'ü').replace(/Ã‘/g,'Ñ');
   try{ s=s.normalize('NFD').replace(/[̀-ͯ]/g,''); }catch(e){}
   s=s.toLowerCase().replace(/­/g,'');
@@ -32,15 +37,17 @@ function _actPref(k){ var m=k.match(/^\((\d+)\)\s*/); return m?parseInt(m[1],10)
 
 /* ── índice del Maestro de Bees ── */
 function _actIndexar(){
-  var ex={}, base={}, toks=[];
+  var ex={}, base={}, toks=[], tokIdx={};
   ACT.bees.forEach(function(b){
     if(!b.sku) return;
     var k=_actNorm(b.descripcion), bk=_actSinPref(k), e={ d:b.descripcion, sku:String(b.sku), factor:Number(b.factor)||1, pref:_actPref(k), k:k, bk:bk };
     if(!ex[k]) ex[k]=e;
     (base[bk]||(base[bk]=[])).push(e);
-    toks.push({ e:e, t:bk.split(' ').filter(function(x){ return x.length>1; }) });
+    var t=bk.split(' ').filter(function(x){ return x.length>1; }), s={}, n=0;
+    t.forEach(function(x){ if(!s[x]){ s[x]=1; n++; (tokIdx[x]||(tokIdx[x]=[])).push(toks.length); } });
+    toks.push({ e:e, t:t, s:s, n:n });   // s/n: palabras distintas; tokIdx: palabra -> posiciones, para no comparar con todo el Maestro
   });
-  ACT.bx={ ex:ex, base:base, toks:toks };
+  ACT.bx={ ex:ex, base:base, toks:toks, tokIdx:tokIdx, cache:new Map() };
 }
 function _actJaccard(a,b){
   var sa={}, i, inter=0, n=0; for(i=0;i<a.length;i++) sa[a[i]]=1;
@@ -52,6 +59,11 @@ function _actJaccard(a,b){
 /* busca una descripción en el Maestro: exacta, con otro prefijo (n) o aproximada */
 function _actBuscar(txt){
   var B=ACT.bx; if(!B) return null;
+  var key=String(txt), h=B.cache.get(key); if(h!==undefined) return h;   // el resultado solo depende del Maestro: se recuerda hasta que se reindexe
+  h=_actBuscarRaw(txt); B.cache.set(key,h); return h;
+}
+function _actBuscarRaw(txt){
+  var B=ACT.bx;
   var k=_actNorm(txt), pref=_actPref(k), bk=_actSinPref(k);
   if(B.ex[k]) return { e:B.ex[k], tipo:'exacto', mult:1 };
   var lst=B.base[bk]||[];
@@ -62,7 +74,17 @@ function _actBuscar(txt){
     return { e:lst[0], tipo:'aprox', mult:1 };
   }
   var tk=bk.split(' ').filter(function(x){ return x.length>1; }), mejor=null, mj=0;
-  B.toks.forEach(function(o){ var j=_actJaccard(tk,o.t); if(j>mj){ mj=j; mejor=o.e; } });
+  /* solo se comparan los productos que comparten alguna palabra (Jaccard > 0 lo exige) y se descartan los que por tamaño no pueden ganar;
+     los candidatos van en el orden del Maestro, así el desempate es el mismo que recorriendo todo */
+  var uq={}, uk=[]; tk.forEach(function(x){ if(!uq[x]){ uq[x]=1; uk.push(x); } });
+  var cand=[], visto={}; uk.forEach(function(x){ (B.tokIdx[x]||[]).forEach(function(i){ if(!visto[i]){ visto[i]=1; cand.push(i); } }); });
+  cand.sort(function(a,b){ return a-b; });
+  var ka=uk.length;
+  cand.forEach(function(i){
+    var o=B.toks[i], kb=o.n; if(Math.min(ka,kb)/Math.max(ka,kb)<=mj) return;
+    var inter=0; for(var q=0;q<ka;q++) if(o.s[uk[q]]) inter++;
+    var j=inter/(ka+kb-inter); if(j>mj){ mj=j; mejor=o.e; }
+  });
   if(mejor&&mj>=0.8) return { e:mejor, tipo:'aprox', mult:(pref!==null&&mejor.pref===null?pref:1) };
   return null;
 }
@@ -160,13 +182,17 @@ function loadActivacion(silent){
   google.script.run.withSuccessHandler(function(r){ res.bb=r; listo(); }).withFailureHandler(function(e){ res.bb={ ok:false, error:e.message }; listo(); }).getMaestroMBEES(S.token);
   google.script.run.withSuccessHandler(function(r){ res.tc=r; listo(); }).withFailureHandler(function(){ res.tc=null; listo(); }).getTadaCatalogo(S.token);   // si falla, se usa la lista incluida
 }
-function _actCalcular(){
-  ACT.ev=(ACT.tada||[]).map(function(r){
-    var v=_actEvaluar(r), cs={}, ms={};
-    v.comps.forEach(function(c){ if(c.ign||!c.sku) return; if(c.cat) cs[c.cat]=1; if(c.marca) ms[c.marca]=1; });
-    var hay=[_actNorm(r.d)]; v.comps.forEach(function(c){ if(c.sku) hay.push(_actNorm(c.sku)); if(c.desc) hay.push(_actNorm(c.desc)); if(c.bees) hay.push(_actNorm(c.bees)); });
-    return { r:r, v:v, cats:Object.keys(cs), marcas:Object.keys(ms), hay:' '+hay.join(' | ')+' ' };
-  });
+function _actArmarEv(r){
+  var v=_actEvaluar(r), cs={}, ms={};
+  v.comps.forEach(function(c){ if(c.ign||!c.sku) return; if(c.cat) cs[c.cat]=1; if(c.marca) ms[c.marca]=1; });
+  var hay=[_actNorm(r.d)]; v.comps.forEach(function(c){ if(c.sku) hay.push(_actNorm(c.sku)); if(c.desc) hay.push(_actNorm(c.desc)); if(c.bees) hay.push(_actNorm(c.bees)); });
+  return { r:r, v:v, cats:Object.keys(cs), marcas:Object.keys(ms), hay:' '+hay.join(' | ')+' ' };
+}
+function _actCalcular(){ ACT.ev=(ACT.tada||[]).map(_actArmarEv); }
+/* recalcula solo un código (p. ej. al marcarlo como apagado): marcar muchos ya no recalcula toda la lista cada vez */
+function _actCalcularFila(r){
+  for(var i=0;i<ACT.ev.length;i++) if(ACT.ev[i].r===r){ ACT.ev[i]=_actArmarEv(r); return; }
+  _actCalcular();
 }
 /* filtros de categoría y marca: un código entra si alguno de sus componentes coincide */
 /* la búsqueda mira la descripción de Tada y también el SKU y el nombre de cada componente enlazado; todas las palabras deben aparecer */
@@ -462,8 +488,8 @@ function actMarcar(id,activo,deshacer,silencioso){
   if(!deshacer) ACT.recien[id]=orig; else delete ACT.recien[id];
   delete ACT.sel[id];
   r.on=activo; r.cuando=deshacer?'':new Date().toISOString(); r.quien=deshacer?'':(S.usuario||'');
-  ACT.local=Date.now(); _actCalcular(); _actFilaSync(id);
-  var volver=function(msg){ r.on=prev.on; r.cuando=prev.cuando; r.quien=prev.quien; if(deshacer) ACT.recien[id]=orig; else delete ACT.recien[id]; _actCalcular(); _actFilaSync(id); showToast(msg,'err'); };
+  ACT.local=Date.now(); _actCalcularFila(r); _actFilaSync(id);
+  var volver=function(msg){ r.on=prev.on; r.cuando=prev.cuando; r.quien=prev.quien; if(deshacer) ACT.recien[id]=orig; else delete ACT.recien[id]; _actCalcularFila(r); _actFilaSync(id); showToast(msg,'err'); };
   google.script.run.withSuccessHandler(function(res){
     if(!res||!res.ok){ volver((res&&res.error)||'No se pudo guardar el cambio'); return; }
     if(!deshacer&&!silencioso) showToast((activo?'Marcado como encendido: ':'Marcado como apagado: ')+r.d.slice(0,60),'ok');
