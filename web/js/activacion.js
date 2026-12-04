@@ -796,7 +796,7 @@ function _actTadaMensajes(){
     if(d.tipo==='tada-ext-presente'){ var antes=ACT.ext; ACT.ext=true; if(!antes){ if(document.getElementById('act-tada')) actTadaAbrir(ACT._tadaOv); _actTadaPendiente(); } }
     else if(d.tipo==='tada-ext-lista-error'){ if(!ACT._envAck){ clearTimeout(ACT._envT); _actTadaSinRespuesta(); } }
     else if(d.tipo==='tada-ext-lista-ok'){ ACT._envAck=true; clearTimeout(ACT._envT); var m=document.getElementById('act-tada-m'); if(m) m.textContent='Enviado a Tada: '+d.n+(d.n===1?' código':' códigos')+'. Abre Tada → Inventario y pulsa el botón violeta «Desactivar en Tada».'; }
-    else if(d.tipo==='tada-ext-resultado'&&d.resultado){ var n=_actTadaAplicar(d.resultado); window.postMessage({ tipo:'tada-ext-resultado-ok' },location.origin); if(n) showToast(n+(n===1?' código marcado':' códigos marcados')+(d.resultado.accion==='encender'?' como activados':' como desactivados')+' desde Tada','ok'); }
+    else if(d.tipo==='tada-ext-resultado'&&d.resultado){ var n=_actTadaAplicar(d.resultado); window.postMessage({ tipo:'tada-ext-resultado-ok' },location.origin); var T=ACT._tadaTot||0, ac=d.resultado.accion==='encender'?'activados':'desactivados'; if(n) showToast(n+(n===1?' código marcado':' códigos marcados')+' como '+ac+' desde Tada','ok'); else if(T) showToast('Tada confirmó '+T+(T===1?' código':' códigos')+' '+ac+': ya estaban así en la app','ok'); else showToast('La app recibió el resultado de Tada pero no encontró esos códigos en la lista','err'); }
   });
   window.postMessage({ tipo:'tada-ext-ping' },location.origin);
 }
@@ -871,8 +871,13 @@ function actTadaCopiar(){
 function _actTadaAplicar(j){
   var enc=!!j&&j.accion==='encender', hechos={};
   (enc?(j.encendidos||[]).concat(j.yaEncendidos||[]):((j&&j.apagados)||[]).concat((j&&j.yaApagados)||[])).forEach(function(d){ if(typeof d==='string') hechos[d]=true; });
-  var rs=(ACT.tada||[]).filter(function(r){ return hechos[r.d]&&r.id!==undefined&&(enc?r.on!==true:r.on!==false); });
+  var todos=(ACT.tada||[]).filter(function(r){ return hechos[r.d]&&r.id!==undefined; });
+  var rs=todos.filter(function(r){ return enc?r.on!==true:r.on!==false; });
   rs.forEach(function(r){ actMarcar(r.id,enc,false,true); });
+  /* los que la pantalla ya tenía así se reafirman en el servidor: si la pantalla iba desfasada (p. ej. tras activar y desactivar seguidos), no queda mal guardado */
+  todos.filter(function(r){ return rs.indexOf(r)<0; }).forEach(function(r){ google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){}).marcarTadaEstado(S.token,r.id,enc,false); });
+  ACT._tadaTot=todos.length;
+  if(todos.length) setTimeout(function(){ _actSync('cat'); },3300);   /* se vuelve a leer del servidor para que la pantalla quede igual que lo guardado */
   return rs.length;
 }
 function actTadaResultado(){
