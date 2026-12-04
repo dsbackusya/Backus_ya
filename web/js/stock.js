@@ -763,11 +763,11 @@ function renderStock(r){
       '<div class="sal2-srch">'+icoBuscar+'<input id="stock-busq" placeholder="Buscar SKU o producto…" oninput="filterStock()"/></div>'+
       '<select class="stk-sel" id="stock-cat" onchange="filterStock()"><option value="">Todas las categorías</option>'+catOpts+'</select>'+
       '<select class="stk-sel" id="stock-mar" onchange="filterStock()"><option value="">Todas las marcas</option>'+marOpts+'</select>'+
-      '<span class="sal2-cnt" id="stock-count"></span>'+
+      (S&&S.rol!=='invitado'?'<span class="stk-sl"><button type="button" class="stk-sbt stk-selb" onclick="stkSelModo()">Seleccionar varios</button><button type="button" class="stk-sbt stk-selt hid" onclick="stkSelTodo()">Seleccionar todo</button></span>':'')+'<span class="sal2-cnt" id="stock-count"></span>'+
       '<button type="button" class="sal2-exp" onclick="repAbrir()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>Reposición</span></button>'+
       '<button id="btn-export-stock" class="sal2-exp" onclick="exportStock()">'+icoExportar+'<span id="stk-exp-t">Exportar</span></button>'+
     '</div>'+
-    '<div class="stk-sec"><b>Productos</b><span class="stk-so">'+(S&&S.rol!=='invitado'?'<span class="stk-sl"><button type="button" class="stk-sbt" id="stk-selb" onclick="stkSelModo()">Seleccionar varios</button><button type="button" class="stk-sbt hid" id="stk-selt" onclick="stkSelTodo()">Seleccionar todo</button></span>':'')+'<span id="stk-sec-n"></span><button type="button" class="stk-sort" onclick="stkOrden()"><span id="stk-ord">'+_STK_ORDL[_STK_ORD]+'</span><svg viewBox="0 0 24 24"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/></svg></button></span></div>'+
+    '<div class="stk-sec"><b>Productos</b><span class="stk-so">'+(S&&S.rol!=='invitado'?'<span class="stk-sl"><button type="button" class="stk-sbt stk-selb" onclick="stkSelModo()">Seleccionar varios</button><button type="button" class="stk-sbt stk-selt hid" onclick="stkSelTodo()">Seleccionar todo</button></span>':'')+'<span id="stk-sec-n"></span><button type="button" class="stk-sort" onclick="stkOrden()"><span id="stk-ord">'+_STK_ORDL[_STK_ORD]+'</span><svg viewBox="0 0 24 24"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/></svg></button></span></div>'+
     '<div class="stk-tw"><table class="stk-t">'+
       '<thead><tr><th>Producto</th><th class="r">Movimientos</th><th class="r">Stock</th><th class="r">Pack</th><th class="r">Costo</th><th>Estado</th><th></th></tr></thead>'+
       '<tbody id="stock-tbody"></tbody>'+
@@ -1293,11 +1293,9 @@ function _stkSelBar(){
 }
 function _stkSelUi(){
   var root=document.getElementById('stock-root'); if(root) root.classList.toggle('stk-sel-on',_STK_SEL.on);
-  var a=document.getElementById('stk-selb'), t=document.getElementById('stk-selt'); if(!a||!t) return;
-  a.textContent=_STK_SEL.on?'Cancelar selección':'Seleccionar varios'; a.classList.toggle('on',_STK_SEL.on);
-  t.classList.toggle('hid',!_STK_SEL.on);
   var tot=_STK.lista.length, todo=tot>0&&_stkSelN()>=tot;
-  t.textContent=todo?'Quitar selección':'Seleccionar todo ('+tot+')';
+  Array.prototype.forEach.call(document.querySelectorAll('#stock-root .stk-selb'),function(a){ a.textContent=_STK_SEL.on?'Cancelar selección':'Seleccionar varios'; a.classList.toggle('on',_STK_SEL.on); });
+  Array.prototype.forEach.call(document.querySelectorAll('#stock-root .stk-selt'),function(t){ t.classList.toggle('hid',!_STK_SEL.on); t.textContent=todo?'Quitar selección':'Seleccionar todo ('+tot+')'; });
   _stkSelBar();
 }
 function stkSelModo(){ _STK_SEL.on=!_STK_SEL.on; _STK_SEL.ids={}; _filterStock(); }
