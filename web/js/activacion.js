@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, umbralU:{}, modo:{}, modoSku:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, alarmas:[], sonido:true, umbralU:{}, modo:{}, modoSku:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -131,7 +131,7 @@ function loadActivacion(){
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
     if(res.tc&&res.tc.ok&&res.tc.filas.length){ ACT.tada=res.tc.filas; ACT.fechaDb=res.tc.fecha||''; }
-    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.modoSku=_actLeer('modosku',{})||{}; ACT.ign=!!_actLeer('ign',false);
+    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.modoSku=_actLeer('modosku',{})||{}; ACT.sonido=_actLeer('sonido',true)!==false; ACT.ign=!!_actLeer('ign',false);
     ACT.max=120; ACT.incl=false;
     if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
       fetch('data/tada_inventario.json').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.json(); })
@@ -222,9 +222,9 @@ function _actTopHtml(){
   var otras=Object.keys(cc.cat).filter(function(k){ return k!=='CERVEZAS'; }).sort(function(a,b){ return cc.cat[b]-cc.cat[a]; });
   var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; var np=_actProdsCat(k).filter(function(q){ return ACT.modoSku[q.sku]; }).length, ab=!!ACT.catProd[k]; return '<div class="act-cat" data-k="'+esc(k)+'"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small><button type="button" class="act-pb'+(ab?' on':'')+'" aria-expanded="'+ab+'" onclick="actProdTog(this)">Productos'+(np?' <i>'+np+'</i>':'')+'</button>'+_actModoHtml(k)+_actStepHtml(k,_actNeed(k),true)+'</div>'+(ab?'<div class="act-prods" data-k="'+esc(k)+'">'+_actProdsHtml(k)+'</div>':''); }).join('');
   var reg=_actRegalosN();
-  return '<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
+  return _actAlarmaHtml()+'<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
       '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
-      '<div class="act-bt">'+(n&&!ACT.incl?'<button type="button" class="btn btn-ghost btn-sm" onclick="actAgregarUno()">Agregar uno</button>':'')+'<label class="btn btn-primary btn-sm act-file">'+(n&&!ACT.incl?'Agregar productos':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></div></section>'+
+      '<div class="act-bt"><button type="button" class="btn btn-ghost btn-sm" id="act-snd" aria-pressed="'+(ACT.sonido?'true':'false')+'" title="Suena una alarma cuando un producto se queda sin stock por una salida, un M-T o un conteo" onclick="actSonido()">'+_actSndTxt()+'</button>'+(n&&!ACT.incl?'<button type="button" class="btn btn-ghost btn-sm" onclick="actAgregarUno()">Agregar uno</button>':'')+'<label class="btn btn-primary btn-sm act-file">'+(n&&!ACT.incl?'Agregar productos':'Cargar lista de Tada')+'<input type="file" id="act-file" accept=".csv,.xlsx,.xls,text/csv" style="display:none" onchange="actCargar(this.files[0]);this.value=\'\'"></label></div></section>'+
     '<section class="sal2-pnl act-rules" aria-label="Reglas"><div class="act-rl"><span>Reglas:</span><span>Cervezas <b id="act-rs-c">'+_actNeed('CERVEZAS')+' '+_actUni(_actModo('CERVEZAS'))+'</b></span><i class="act-sep"></i><span>Resto <b id="act-rs-r">'+_actNeed('*')+' '+_actUni(_actModo('*'))+'</b></span><i class="act-sep"></i><span>Regalos: <b id="act-rs-g">'+(ACT.ign?'se ignoran':'se evalúan')+'</b></span><span class="act-saved" id="act-saved" role="status">Guardado ✓</span><span class="act-sp"></span>'+
       '<button type="button" class="btn btn-ghost btn-sm" id="act-rl-b" aria-expanded="'+(ACT.reglasAbierto?'true':'false')+'" aria-controls="act-rl-ed" title="Cada categoría se mide en packs completos (stock ÷ unidades por pack del SKU) o en unidades sueltas. Todos los componentes deben llegar al mínimo." onclick="actReglas()">'+(ACT.reglasAbierto?'Cerrar':'Editar reglas')+'</button></div>'+
       '<div class="act-rl-ed'+(ACT.reglasAbierto?' on':'')+'" id="act-rl-ed"><div class="act-main">'+
@@ -644,16 +644,19 @@ function _actSyncRun(){
   var fin=function(){
     if(--falta>0) return;
     ACT.sync=false; ACT.upd=new Date(); ACT.sucio=false;
-    var cambio=false;
+    var cambio=false, stkCambio=false, antes=null;
     if(res.cat&&res.cat.ok&&res.cat.filas.length&&_actFirmaCat(res.cat.filas)!==_actFirmaCat(ACT.tada)&&!(Date.now()-(ACT.local||0)<3000)){ ACT.tada=res.cat.filas; ACT.fechaDb=res.cat.fecha||ACT.fechaDb; cambio=true; }
     if(res.st&&res.st.ok){
       var m={}, cs={}; res.st.data.forEach(function(x){ m[String(x.sku)]={ stock:Number(x.stock)||0, cat:x.categoria||'', marca:x.marca||'', desc:x.desc||'', pk:Math.max(1,Number(x.packs)||1) }; if(x.categoria) cs[x.categoria]=1; });
-      if(_actFirmaStock(m)!==_actFirmaStock(ACT.stk)){ ACT.stk=m; ACT.cats=Object.keys(cs).sort(); cambio=true; }
+      if(_actFirmaStock(m)!==_actFirmaStock(ACT.stk)){ antes=_actSkuBase(); ACT.stk=m; ACT.cats=Object.keys(cs).sort(); cambio=true; stkCambio=true; }
     }
     if(cambio){
-      if(_actOcupado()){ ACT._pend.cat=ACT._pend.cat||p.cat; ACT._pend.stock=ACT._pend.stock||p.stock; ACT.upd=null; ACT.sync=false; _actAgendar(3000); return; }
-      _actCalcular(); renderActivacion();
-    } else _actVivoUi();
+      _actCalcular();
+      if(stkCambio) _actAlarmas(antes);
+      if(_actOcupado()){ ACT._pendDibujo=true; ACT._pend.cat=ACT._pend.cat||p.cat; ACT._pend.stock=ACT._pend.stock||p.stock; ACT.upd=null; ACT.sync=false; _actAgendar(3000); return; }
+      ACT._pendDibujo=false; renderActivacion();
+    } else if(ACT._pendDibujo&&!_actOcupado()){ ACT._pendDibujo=false; renderActivacion(); }
+    else _actVivoUi();
   };
   if(p.cat) google.script.run.withSuccessHandler(function(r){ res.cat=r; fin(); }).withFailureHandler(function(){ fin(); }).getTadaCatalogo(S.token);
   if(p.stock) google.script.run.withSuccessHandler(function(r){ res.st=r; fin(); }).withFailureHandler(function(){ fin(); }).getStock(S.token);
@@ -667,8 +670,65 @@ function _actVivoIniciar(){
     n++; _actSync(n%2===0?'todo':'cat');
   },ACT_VIVO_MS);
   document.addEventListener('visibilitychange',function(){ if(!document.hidden&&CURRENT_PAGE==='activacion') _actSync('todo'); });
+  document.addEventListener('pointerdown',function(){ var ac=ACT._ac; if(ac&&ac.state==='suspended') ac.resume(); else if(!ac&&ACT.sonido) _actAudio(); },{passive:true});
   window.addEventListener('focus',function(){ if(CURRENT_PAGE==='activacion') _actSync('todo'); });
 }
+/* ── alarma de «sin stock»: cuando una salida, un M-T o un conteo deja un producto por debajo del mínimo ── */
+function _actAudio(){
+  try{ if(!ACT._ac){ var C=window.AudioContext||window.webkitAudioContext; if(!C) return null; ACT._ac=new C(); } return ACT._ac; }catch(e){ return null; }
+}
+function _actSuena(){
+  if(!ACT.sonido) return; var ac=_actAudio(); if(!ac) return;
+  var tono=function(){
+    var t=ac.currentTime;
+    [0,.3,.6].forEach(function(d,i){
+      var o=ac.createOscillator(), g=ac.createGain(); o.type='sine'; o.frequency.value=i%2?660:880;
+      g.gain.setValueAtTime(.0001,t+d); g.gain.exponentialRampToValueAtTime(.35,t+d+.03); g.gain.exponentialRampToValueAtTime(.0001,t+d+.26);
+      o.connect(g); g.connect(ac.destination); o.start(t+d); o.stop(t+d+.28);
+    });
+  };
+  var chequeo=function(){ setTimeout(function(){ ACT.sinAudio=ac.state!=='running'; var h=document.getElementById('act-al-h'); if(h) h.style.display=ACT.sinAudio?'':'none'; },350); };
+  if(ac.state==='running'){ tono(); ACT.sinAudio=false; } else { try{ ac.resume().then(function(){ tono(); chequeo(); }).catch(function(){ chequeo(); }); }catch(e){ chequeo(); } }
+}
+function _actSndTxt(){ return ACT.sonido?'Sonido activado':'Sonido apagado'; }
+function actSonido(){
+  ACT.sonido=!ACT.sonido; _actGuardar('sonido',ACT.sonido);
+  var b=document.getElementById('act-snd'); if(b){ b.textContent=_actSndTxt(); b.setAttribute('aria-pressed',ACT.sonido?'true':'false'); }
+  if(ACT.sonido) _actSuena();
+}
+/* estado por SKU según el stock (sin contar el factor del combo): sirve para saber cuál acaba de quedarse sin stock */
+function _actSkuBase(){
+  var m={}; ACT.ev.forEach(function(x){ if(x.r.obs) return; x.v.comps.forEach(function(c){
+    if(c.ign||!c.sku||c.noStock) return; var ok=c.cant>=c.need;
+    if(!m[c.sku]) m[c.sku]={ ok:ok, n:c.desc||c.bees||c.txt, u:c.units }; else if(!ok) m[c.sku].ok=false;
+  }); });
+  return m;
+}
+function _actAlarmas(antes){
+  var ahora=_actSkuBase(), nuevas=0;
+  Object.keys(ahora).forEach(function(k){
+    if(!(antes&&antes[k]&&antes[k].ok&&!ahora[k].ok)) return;
+    var cods=ACT.ev.filter(function(x){ return !x.r.obs&&(x.v.accion==='apagar'||x.v.accion==='falta')&&x.v.comps.some(function(c){ return c.sku===k; }); }).length;
+    ACT.alarmas=ACT.alarmas.filter(function(a){ return a.sku!==k; });
+    ACT.alarmas.unshift({ sku:k, n:ahora[k].n, u:ahora[k].u, cods:cods, t:new Date() }); nuevas++;
+  });
+  if(nuevas) _actSuena();
+}
+function _actAlarmaHtml(){
+  if(!ACT.alarmas.length) return '';
+  var tot=ACT.alarmas.reduce(function(a,x){ return a+x.cods; },0);
+  var li=ACT.alarmas.slice(0,6).map(function(a){ return '<li><b>'+esc(a.n)+'</b><small>SKU '+esc(a.sku)+' · quedan '+a.u+' u. · '+a.cods+(a.cods===1?' código':' códigos')+' por apagar · '+a.t.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false})+'</small></li>'; }).join('');
+  return '<section class="act-al" id="act-al" role="alert"><div class="act-al-t"><b>Sin stock · '+ACT.alarmas.length+(ACT.alarmas.length===1?' producto':' productos')+'</b><span>'+tot+(tot===1?' código':' códigos')+' para apagar en Tada</span><span class="act-sp"></span>'+
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="actAlarmaVer()">Ver códigos</button><button type="button" class="btn btn-sm act-al-ok" onclick="actAlarmaCerrar()">Entendido</button></div><ul>'+li+(ACT.alarmas.length>6?'<li><small>y '+(ACT.alarmas.length-6)+' más</small></li>':'')+'</ul>'+
+    '<div class="act-al-h" id="act-al-h" style="display:'+(ACT.sinAudio?'':'none')+'">El navegador bloqueó el sonido. Haz clic en cualquier parte de la página para activarlo.</div></section>';
+}
+function actAlarmaCerrar(){ ACT.alarmas=[]; var e=document.getElementById('act-al'); if(e) e.remove(); }
+function actAlarmaVer(){
+  var uno=ACT.alarmas.length===1?ACT.alarmas[0].sku:'';
+  ACT.filtro='apagar'; ACT.q=uno; ACT.fcat=''; ACT.fmarca=''; ACT.recien={}; ACT.sel={}; ACT.max=120; renderActivacion();
+  var l=document.getElementById('act-lista'); if(l) l.scrollIntoView({block:'start',behavior:'smooth'});
+}
+
 /* al volver a la pantalla (navTo) se pone al día si quedó pendiente */
 function actAlEntrar(){ if(ACT.tada&&!ACT.sync) _actSync('todo'); }
 
