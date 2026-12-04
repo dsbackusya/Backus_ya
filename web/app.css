@@ -5274,3 +5274,20 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 #act-gal .g-t{display:flex;align-items:center;justify-content:space-between}#act-gal .g-t b{color:var(--danger);font-weight:600}
 #act-gal .g-x{border:0;background:none;color:var(--text3);font-size:20px;line-height:1;cursor:pointer}
 #act-gal .g-n{color:var(--text);font-weight:500}#act-gal small{color:var(--text3);font-size:12px}#act-gal .btn{margin-top:4px;justify-self:start}
+.act-strip{overflow:visible}
+.act-alm{width:340px;display:grid;gap:2px}
+.act-al-r{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 2px;border-bottom:1px solid var(--border)}
+.act-al-r b{display:block;font-size:13px;font-weight:500;color:var(--text)}.act-al-r small{display:block;font-size:11.5px;color:var(--text3);line-height:1.35}
+.act-alm .act-pop-f{padding-top:10px}
+.act-al.bajo,#act-gal.bajo{border-color:#E5A93B;background:color-mix(in srgb,#E5A93B 9%,var(--surface))}
+.act-al.bajo .act-al-t b,#act-gal.bajo .g-t b{color:#E5A93B}.act-al.bajo .act-al-ok,#act-gal.bajo .act-al-ok{background:#E5A93B;color:#1b1405}
+.act-al li.bajo b::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:#E5A93B}
+.act-al li:not(.bajo) b::before{content:"";display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;background:var(--danger)}
+.act-hc{width:min(560px,100%);max-height:80vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border2);border-radius:16px;overflow:hidden}
+.act-hh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)}.act-hh b{font-weight:600}
+.act-hl{overflow:auto;padding:6px 18px}.act-hf{padding:10px 18px;border-top:1px solid var(--border);text-align:right}
+.act-hr{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--border)}
+.act-hr .d{width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--danger)}.act-hr.bajo .d{background:#E5A93B}
+.act-hr b{display:block;font-weight:500;color:var(--text)}.act-hr small{color:var(--text3);font-size:12px}.act-hr .t{color:var(--text3);font-size:12px;white-space:nowrap}
+.act-hv{padding:28px 0;text-align:center;color:var(--text3)}
+@media (max-width:640px){.act-alm{width:min(340px,calc(100vw - 48px))}}
