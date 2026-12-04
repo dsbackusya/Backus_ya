@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tada · Activar y desactivar códigos",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Activa o desactiva en Tada Delivery los códigos que propone Activación de códigos, sin pegar scripts.",
   "permissions": ["storage"],
   "content_scripts": [

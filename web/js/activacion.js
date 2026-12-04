@@ -718,8 +718,9 @@ function _actTadaMensajes(){
   window.addEventListener('message',function(e){
     if(e.source!==window||e.origin!==location.origin||!e.data||typeof e.data.tipo!=='string') return;
     var d=e.data;
-    if(d.tipo==='tada-ext-presente'){ var antes=ACT.ext; ACT.ext=true; if(!antes&&document.getElementById('act-tada')) actTadaAbrir(ACT._tadaOv); }
-    else if(d.tipo==='tada-ext-lista-ok'){ var m=document.getElementById('act-tada-m'); if(m) m.textContent='Enviado a Tada: '+d.n+(d.n===1?' código':' códigos')+'. Abre Tada → Inventario y pulsa el botón violeta «Desactivar en Tada».'; }
+    if(d.tipo==='tada-ext-presente'){ var antes=ACT.ext; ACT.ext=true; if(!antes){ if(document.getElementById('act-tada')) actTadaAbrir(ACT._tadaOv); _actTadaPendiente(); } }
+    else if(d.tipo==='tada-ext-lista-error'){ if(!ACT._envAck){ clearTimeout(ACT._envT); _actTadaSinRespuesta(); } }
+    else if(d.tipo==='tada-ext-lista-ok'){ ACT._envAck=true; clearTimeout(ACT._envT); var m=document.getElementById('act-tada-m'); if(m) m.textContent='Enviado a Tada: '+d.n+(d.n===1?' código':' códigos')+'. Abre Tada → Inventario y pulsa el botón violeta «Desactivar en Tada».'; }
     else if(d.tipo==='tada-ext-resultado'&&d.resultado){ var n=_actTadaAplicar(d.resultado); window.postMessage({ tipo:'tada-ext-resultado-ok' },location.origin); if(n) showToast(n+(n===1?' código marcado':' códigos marcados')+(d.resultado.accion==='encender'?' como activados':' como desactivados')+' desde Tada','ok'); }
   });
   window.postMessage({ tipo:'tada-ext-ping' },location.origin);
@@ -745,9 +746,33 @@ function actTadaAbrir(ov){
 }
 function actTadaCerrar(){ var m=document.getElementById('act-tada'); if(m) m.remove(); ACT._tadaOv=null; }
 function actTadaEnviar(){
-  var l=_actTadaLista(); if(!l.length) return;
-  var men=document.getElementById('act-tada-m'); if(men) men.textContent='Enviando…';
-  window.postMessage({ tipo:'tada-ext-lista', accion:_actTadaAcc(), lista:l.map(function(x){ return x.r.d; }) },location.origin);
+  var l=_actTadaLista(), men=document.getElementById('act-tada-m');
+  if(!l.length){ if(men) men.textContent='No hay códigos para enviar con lo que está marcado o filtrado.'; return; }
+  var pay={ tipo:'tada-ext-lista', accion:_actTadaAcc(), lista:l.map(function(x){ return x.r.d; }) };
+  ACT._envPay=pay; ACT._envAck=false; clearTimeout(ACT._envT);
+  if(men) men.textContent='Enviando…';
+  window.postMessage(pay,location.origin);
+  /* la extensión confirma cada envío; si no responde se reintenta una vez y luego se ofrece recargar */
+  ACT._envT=setTimeout(function(){
+    if(ACT._envAck) return;
+    window.postMessage({ tipo:'tada-ext-ping' },location.origin); window.postMessage(pay,location.origin);
+    ACT._envT=setTimeout(function(){ if(!ACT._envAck) _actTadaSinRespuesta(); },1500);
+  },1200);
+}
+function _actTadaSinRespuesta(){
+  var m=document.getElementById('act-tada-m'), pay=ACT._envPay;
+  if(!m){ showToast('La extensión no respondió. Abre «Enviar a Tada» de nuevo; si sigue igual, recarga la página.','err'); return; }
+  m.textContent='La extensión no responde (suele pasar después de recargarla). ';
+  var b=document.createElement('button'); b.type='button'; b.className='btn btn-primary btn-sm'; b.textContent='Recargar y reenviar';
+  b.onclick=function(){ try{ sessionStorage.setItem('act-tada-pend',JSON.stringify({ p:pay, t:Date.now() })); }catch(e){} location.reload(); };
+  m.appendChild(b);
+}
+/* tras recargar por falta de respuesta, el envío pendiente sale solo en cuanto la extensión se presenta */
+function _actTadaPendiente(){
+  var s=null; try{ s=sessionStorage.getItem('act-tada-pend'); if(s) sessionStorage.removeItem('act-tada-pend'); }catch(e){}
+  if(!s) return; var j; try{ j=JSON.parse(s); }catch(e){ return; }
+  if(!j||!j.p||Date.now()-j.t>120000) return;
+  ACT._envPay=j.p; ACT._envAck=false; window.postMessage(j.p,location.origin); showToast('Reenviando a Tada…','ok');
 }
 function actTadaCopiar(){
   var l=_actTadaLista(), men=document.getElementById('act-tada-m'); if(!l.length) return;
