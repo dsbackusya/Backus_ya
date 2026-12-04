@@ -33,17 +33,12 @@ function tdxEstilos() {
     '.tdx h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text)}.tdx .ph p{margin:0;color:var(--text3);font-size:12px}',
     '.tdx .x{margin-left:auto;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--text3);transition:transform 140ms var(--eo),background-color 160ms var(--eo)}.tdx .x:active{transform:scale(.94)}',
     '@media (hover:hover) and (pointer:fine){.tdx .x:hover{background:var(--surface2);color:var(--text)}}',
-    '.tdx .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 16px 12px}',
     '.tdx .cta[hidden]{display:none}',
-    '.tdx .st{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface2);color:var(--text3);font-size:12px;border:1px solid transparent;transition:background-color 200ms var(--eo),color 200ms var(--eo),border-color 200ms var(--eo)}',
-    '.tdx .st .d{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:10.5px;font-weight:700;background:var(--line2);color:var(--text2)}',
-    '.tdx .st[data-s=actual]{color:var(--text);border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--surface2))}.tdx .st[data-s=actual] .d{background:var(--accent);color:#fff}',
-    '.tdx .st[data-s=hecho]{color:var(--text2)}.tdx .st[data-s=hecho] .d{background:var(--on);color:#06251a}',
     '.tdx .bar{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 8px;color:var(--text3);font-size:12px}',
     '.tdx .bar button{color:var(--accent-soft);font-size:12px;padding:6px 8px;border-radius:8px}',
     '.tdx .lista{overflow:auto;margin:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);max-height:210px;min-height:64px}',
     '.tdx .it{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);cursor:pointer;transition:background-color 160ms var(--eo)}',
-    '.tdx .it:first-child{border-top:0}.tdx .it[data-e=corriendo]{background:color-mix(in srgb,var(--accent) 10%,transparent)}',
+    '.tdx .it:active{background:var(--surface2)}.tdx .it:first-child{border-top:0}.tdx .it[data-e=corriendo]{background:color-mix(in srgb,var(--accent) 10%,transparent)}',
     '.tdx .it .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--text)}.tdx .it[data-e=hecho] .nm{color:var(--text2)}',
     '.tdx .cb{width:18px;height:18px;border-radius:6px;border:1.5px solid var(--line2);display:grid;place-items:center;color:transparent;transition:background-color 140ms var(--eo),border-color 140ms var(--eo)}',
     '.tdx .it[aria-checked=true] .cb{background:var(--accent);border-color:var(--accent);color:#fff}',
@@ -54,17 +49,18 @@ function tdxEstilos() {
     '.tdx .prog .r{height:4px;border-radius:999px;background:var(--line);overflow:hidden}.tdx .prog .r i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:var(--accent);transition:transform 260ms var(--eo)}',
     '.tdx .aviso{margin:10px 16px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--warn) 12%,var(--surface2));border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);color:var(--text);font-size:12px}.tdx .aviso[hidden]{display:none}',
     '.tdx .res{margin:12px 16px 0;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--on) 10%,var(--surface2));border:1px solid color-mix(in srgb,var(--on) 35%,transparent)}.tdx .res[hidden]{display:none}',
+    '.tdx .res:not([hidden]){animation:tdxr 240ms var(--eo)}@keyframes tdxr{from{opacity:0;transform:translateY(6px)}}.tdx .cta-t{display:inline-block;transition:opacity 140ms var(--eo),filter 140ms var(--eo)}.tdx .cta-t[data-cambia=true]{opacity:0;filter:blur(2px)}',
     '.tdx .res b{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text)}.tdx .res .cs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}',
     '.tdx .res .cs span{padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line2);font-size:11.5px;color:var(--text2)}.tdx .res small{display:block;margin-top:8px;color:var(--text3);font-size:11.5px}',
     '.tdx .pf{display:flex;gap:8px;padding:14px 16px 16px}',
     '.tdx .cta{position:relative;flex:1;height:44px;border-radius:12px;font-weight:600;font-size:13.5px;color:#fff;background:var(--accent);overflow:hidden;transition:transform 140ms var(--eo),opacity 200ms var(--eo)}',
     '.tdx .cta:active{transform:scale(.98)}.tdx .cta[disabled]{opacity:.45;pointer-events:none}',
     '.tdx .cta.fuerte{background:color-mix(in srgb,var(--act) 28%,var(--surface2));color:var(--text);border:1px solid color-mix(in srgb,var(--act) 55%,transparent)}',
-    '.tdx .cta .rel{position:absolute;inset:0;background:var(--act);clip-path:inset(0 100% 0 0);transition:clip-path 200ms var(--eo)}.tdx .cta.sost .rel{clip-path:inset(0 0 0 0);transition:clip-path 1200ms linear}.tdx .cta span{position:relative}',
+    '.tdx .cta span{position:relative}',
     '.tdx .sec{height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);color:var(--text2);font-weight:500;transition:transform 140ms var(--eo)}.tdx .sec:active{transform:scale(.97)}.tdx .sec[hidden]{display:none}',
     '.tdx .ayuda{padding:0 16px 14px;margin-top:-6px;color:var(--text3);font-size:11.5px;text-align:center}',
     '@media (pointer:coarse){.tdx .x,.tdx .bar button{min-width:44px;min-height:44px}.tdx .it{padding:12px}}',
-    '@media (prefers-reduced-motion:reduce){.tdx,.tdx[data-abierto=false],.tdx-pill{transition:opacity 120ms linear;transform:none}.tdx .spin{animation-duration:1.6s}.tdx .prog .r i{transition:none}}'
+    '@media (prefers-reduced-motion:reduce){.tdx,.tdx[data-abierto=false],.tdx-pill{transition:opacity 120ms linear;transform:none}.tdx .spin{animation-duration:1.6s}.tdx .prog .r i{transition:none}.tdx .res:not([hidden]){animation:none}.tdx .cta-t{transition:none}}'
   ].join('\n');
   document.head.appendChild(st);
 }
@@ -199,7 +195,7 @@ function iniciarTadaDesactivar(opts) {
     '<div class="prog" id="tdx-prog" hidden aria-live="polite"><div class="t"><span class="tn" id="tdx-prog-t"></span><span class="tn" id="tdx-prog-p"></span></div><div class="r"><i id="tdx-prog-i"></i></div></div>' +
     '<div class="aviso" id="tdx-aviso" hidden role="alert"></div>' +
     '<div class="res" id="tdx-res" hidden role="status"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tdx-res-t"></span></b><div class="cs" id="tdx-res-c"></div><small id="tdx-res-s"></small></div>' +
-    '<div class="pf"><button type="button" class="sec" data-a="parar" id="tdx-parar" hidden>Detener</button><button type="button" class="sec" data-a="descartar" id="tdx-cerrar">Cerrar</button><button type="button" class="cta" id="tdx-cta"><i class="rel"></i><span id="tdx-cta-t"></span></button></div>' +
+    '<div class="pf"><button type="button" class="sec" data-a="parar" id="tdx-parar" hidden>Detener</button><button type="button" class="sec" data-a="descartar" id="tdx-cerrar">Cerrar</button><button type="button" class="cta" id="tdx-cta"><span class="cta-t" id="tdx-cta-t"></span></button></div>' +
     '<div class="ayuda" id="tdx-ayuda"></div>';
   document.body.appendChild(p);
   var $ = function (id) { return p.querySelector('#' + id); };
@@ -218,8 +214,10 @@ function iniciarTadaDesactivar(opts) {
     var cta = $('tdx-cta'), t = $('tdx-cta-t');
     var hechos = camb().length;
     cta.classList.toggle('fuerte', S.paso === 1);
+    var antes = t.textContent;
     if (S.paso === 4) { cta.hidden = !hechos; cta.disabled = S.corriendo; t.textContent = (ENC ? 'Desactivar' : 'Activar') + (hechos === 1 ? ' código' : ' códigos'); }   /* ya hecho: se ofrece lo contrario */
     else { cta.hidden = false; cta.disabled = S.corriendo || n === 0; t.textContent = v + (n === 1 ? ' código' : ' códigos'); }
+    if (antes && antes.split(' ')[0] !== t.textContent.split(' ')[0]) { t.dataset.cambia = 'true'; requestAnimationFrame(function () { requestAnimationFrame(function () { delete t.dataset.cambia; }); }); }   /* al cambiar de Activar a Desactivar el texto entra con un desenfoque corto */
     $('tdx-ayuda').textContent = '';
     $('tdx-parar').hidden = !S.corriendo; $('tdx-cerrar').hidden = S.corriendo;
   }
