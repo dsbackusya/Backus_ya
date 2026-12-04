@@ -156,6 +156,9 @@ function iniciarTadaDesactivar(opts) {
         b.click(); ok = await esperar(listo, ESPERA_CAMBIO);
       }
     }
+    /* Tada a veces tarda más en apagar que en encender: se espera un poco más antes de darlo por no confirmado
+       (si cambió y no se contaba, el resumen no ofrecía «Deshacer») */
+    if (!ok && !popupVisible()) ok = await esperar(listo, ESPERA_CAMBIO + 3000);
     return ok ? { r: 'hecho' } : { r: 'sin_confirmar' };
   }
 
