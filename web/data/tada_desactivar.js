@@ -1,15 +1,21 @@
-/* Desactivar códigos en Tada Delivery (lo genera la app con la lista de códigos).
-   Se pega en la consola del navegador (F12) estando en https://seller.tadadelivery.com.pe/v2/inventory ya con la sesión iniciada.
-   No guarda ni pide contraseñas. Solo toca el interruptor «En stock / Fuera de stock» de cada producto de la lista:
-   nunca el de «Tienda abierta». Empieza siempre con «Simular», que no cambia nada. */
+/* Desactivar códigos en Tada Delivery (lo genera la app con la lista de códigos; fuente: extension/tada_core.js).
+   Se pega en la consola del navegador (F12) estando en https://seller.tadadelivery.com.pe/v2/inventory con la sesión iniciada.
+   No guarda ni pide contraseñas. Empieza siempre con «Simular», que no cambia nada. */
 (function () {
-  'use strict';
   var LISTA = /*__LISTA__*/[];
+/* Núcleo para desactivar productos en Tada Delivery. Lo usan la extensión y el script que se pega en la consola
+   (tools/build_tada.py arma el script de web/data/tada_desactivar.js a partir de este archivo).
+   Solo toca el interruptor «En stock / Fuera de stock» de cada producto de la lista; nunca el de «Tienda abierta».
+   opts: { lista: [descripciones], alTerminar(resultado), alCerrar() } */
+function iniciarTadaDesactivar(opts) {
+  'use strict';
+  opts = opts || {};
+  var LISTA = opts.lista || [];
   var PAUSA = 900, ESPERA_BUSQUEDA = 7000, ESPERA_CAMBIO = 5000;
 
   if (!/seller\.tadadelivery\.com\.pe$/.test(location.hostname)) {
-    alert('Abre primero el Inventario de Tada (seller.tadadelivery.com.pe/v2/inventory) y vuelve a pegar el script.');
-    return;
+    alert('Abre primero el Inventario de Tada (seller.tadadelivery.com.pe/v2/inventory).');
+    return null;
   }
   if (window.__tadaDes && window.__tadaDes.cerrar) { try { window.__tadaDes.cerrar(); } catch (e) { /* ignorar */ } }
 
@@ -41,10 +47,16 @@
     if (b) b.click();
   }
   async function buscar(desc) {
-    var all = todos(document);
-    var inp = all.filter(function (e) { return e.tagName === 'INPUT' && e.getAttribute('data-testid') === 'input' && ((e.getRootNode().host || {}).tagName === 'HEXA-V2-INPUT-TEXT'); })[0];
-    var btn = all.filter(function (e) { return e.tagName === 'BUTTON' && (e.textContent || '').trim() === 'Buscar'; })[0];
-    if (!inp || !btn) throw new Error('No encuentro el buscador de Tada. ¿Estás en Inventario General?');
+    /* la página puede estar todavía cargando: se espera hasta 15 s a que aparezca el buscador */
+    var buscador = function () {
+      var all = todos(document);
+      var i = all.filter(function (e) { return e.tagName === 'INPUT' && e.getAttribute('data-testid') === 'input' && ((e.getRootNode().host || {}).tagName === 'HEXA-V2-INPUT-TEXT'); })[0];
+      var b = all.filter(function (e) { return e.tagName === 'BUTTON' && (e.textContent || '').trim() === 'Buscar'; })[0];
+      return i && b ? { inp: i, btn: b } : null;
+    };
+    var bu = await esperar(buscador, 15000, 300);
+    if (!bu) throw new Error('No encuentro el buscador de Tada. ¿Estás en Inventario General?');
+    var inp = bu.inp, btn = bu.btn;
     var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     set.call(inp, consulta(desc)); inp.dispatchEvent(new Event('input', { bubbles: true, composed: true })); inp.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
     btn.click();
@@ -127,7 +139,10 @@
     }
     var R = estado.res; limpiarBusqueda();
     prog.textContent = 'Listo · apagados ' + R.apagados.length + ' · ya apagados ' + R.yaApagados.length + ' · no encontrados ' + R.noEncontrados.length + ' · otros ' + R.otros.length;
-    p.querySelector('#tada-des-copiar').style.display = modo === 'aplicar' ? '' : 'none';
+    if (modo === 'aplicar') {
+      if (opts.alTerminar && (R.apagados.length || R.yaApagados.length)) { try { opts.alTerminar(R); linea('Resultado enviado a la app: los códigos se marcan solos como desactivados.', '#5ad19a'); } catch (e) { p.querySelector('#tada-des-copiar').style.display = ''; } }
+      else p.querySelector('#tada-des-copiar').style.display = '';
+    }
     estado.corriendo = false;
   }
   function copiar() {
@@ -136,11 +151,16 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(fin, function () { prompt('Copia este texto:', t); });
     else prompt('Copia este texto:', t);
   }
+  function cerrar() { estado.parar = true; p.remove(); if (opts.alCerrar) { try { opts.alCerrar(); } catch (e) { /* ignorar */ } } }
   p.addEventListener('click', function (e) {
     var a = e.target && e.target.getAttribute && e.target.getAttribute('data-a'); if (!a) return;
-    if (a === 'cerrar') { estado.parar = true; p.remove(); } else if (a === 'parar') estado.parar = true;
+    if (a === 'cerrar') cerrar(); else if (a === 'parar') estado.parar = true;
     else if (a === 'simular') correr('simular'); else if (a === 'uno') correr('aplicar', 1); else if (a === 'todos') correr('aplicar'); else if (a === 'copiar') copiar();
   });
-  window.__tadaDes = { cerrar: function () { estado.parar = true; p.remove(); }, procesar: procesar, norm: norm };
+  window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm };
   linea('Listo. Primero pulsa «Simular».', '#b9b9c6');
+  return window.__tadaDes;
+}
+
+  iniciarTadaDesactivar({ lista: LISTA });
 })();

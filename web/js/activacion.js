@@ -614,7 +614,9 @@ function actObsoletoSel(){
   if(val) _confirmDialog(rs.length===1?'Producto obsoleto':'Marcar '+rs.length+' como obsoletos','Se moverán a la sección Obsoletos y dejarán de aparecer en las propuestas, en las tres sedes. Puedes restaurarlos cuando quieras.',go,'Marcar obsoleto'); else go();
 }
 
-/* ── desactivar en Tada con un script (se pega en la consola de Tada; usa la sesión que ya tienes abierta) ── */
+/* ── desactivar en Tada ──
+   Con la extensión instalada: la app envía la lista, en Tada aparece un botón y al terminar el resultado vuelve solo.
+   Sin extensión: se copia un script que se pega en la consola de Tada, y el resultado se pega aquí. */
 function _actTadaLista(){
   var haySel=Object.keys(ACT.sel).length>0;
   return _actVisibles().filter(function(x){ return x.v.accion==='apagar'&&x.r.on===true&&!ACT.recien[x.r.id]&&(!haySel||ACT.sel[x.r.id]); });
@@ -625,19 +627,40 @@ function _actCopiar(txt){
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok,viejo); else viejo();
   });
 }
+/* mensajes de la extensión (solo de esta misma página) */
+function _actTadaMensajes(){
+  if(ACT._tadaMsg) return; ACT._tadaMsg=true;
+  window.addEventListener('message',function(e){
+    if(e.source!==window||e.origin!==location.origin||!e.data||typeof e.data.tipo!=='string') return;
+    var d=e.data;
+    if(d.tipo==='tada-ext-presente'){ var antes=ACT.ext; ACT.ext=true; if(!antes&&document.getElementById('act-tada')) actTadaAbrir(); }
+    else if(d.tipo==='tada-ext-lista-ok'){ var m=document.getElementById('act-tada-m'); if(m) m.textContent='Enviado a Tada: '+d.n+(d.n===1?' código':' códigos')+'. Abre Tada → Inventario y pulsa el botón violeta «Desactivar en Tada».'; }
+    else if(d.tipo==='tada-ext-resultado'&&d.resultado){ var n=_actTadaAplicar(d.resultado); window.postMessage({ tipo:'tada-ext-resultado-ok' },location.origin); if(n) showToast(n+(n===1?' código marcado':' códigos marcados')+' como desactivados desde Tada','ok'); }
+  });
+  window.postMessage({ tipo:'tada-ext-ping' },location.origin);
+}
 function actTadaAbrir(){
-  var l=_actTadaLista(), haySel=Object.keys(ACT.sel).length>0; actTadaCerrar();
+  var l=_actTadaLista(), haySel=Object.keys(ACT.sel).length>0, ext=!!ACT.ext; actTadaCerrar();
+  window.postMessage({ tipo:'tada-ext-ping' },location.origin);
   var m=document.createElement('div'); m.id='act-tada'; m.className='act-mod'; m.setAttribute('role','dialog'); m.setAttribute('aria-label','Desactivar en Tada');
+  var cuerpo=ext
+    ? '<ol><li>Pulsa <b>Enviar a Tada</b>.</li><li>Abre <b>Tada → Inventario</b>: aparece un botón violeta, <b>Desactivar en Tada</b>.</li><li>Pulsa <b>Simular</b> (no cambia nada), luego <b>Desactivar 1 de prueba</b> y, si quedó bien, <b>Desactivar todos</b>.</li><li>Al terminar, los códigos se marcan solos aquí como desactivados.</li></ol>'+
+      '<div class="act-tpb"><button type="button" class="btn btn-primary" onclick="actTadaEnviar()"'+(l.length?'':' disabled')+'>Enviar a Tada</button><a class="btn btn-ghost" href="https://seller.tadadelivery.com.pe/v2/inventory" target="_blank" rel="noopener">Abrir Tada</a><small id="act-tada-m" role="status"></small></div>'
+    : '<p class="act-tpn">Para hacerlo sin pegar nada, instala la extensión (una sola vez): <b>1)</b> <a href="data/tada-desactivar-extension.zip" download>descárgala</a> y descomprime la carpeta; <b>2)</b> en Chrome abre <b>chrome://extensions</b>, activa <b>Modo de desarrollador</b>; <b>3)</b> pulsa <b>Cargar descomprimida</b> y elige la carpeta; <b>4)</b> recarga esta página.</p>'+
+      '<details class="act-tpd"><summary>O usa el script (sin instalar nada)</summary><ol><li>Pulsa <b>Copiar script</b>.</li><li>Abre <b>Tada → Inventario</b> (con tu sesión), pulsa <b>F12</b> y entra a la pestaña <b>Consola</b>.</li><li>Pega con <b>Ctrl+V</b> y <b>Enter</b>. Si Chrome pide escribir <b>allow pasting</b>, escríbelo y vuelve a pegar.</li><li>En el panel: <b>Simular</b>, luego <b>Desactivar 1 de prueba</b> y, si quedó bien, <b>Desactivar todos</b>.</li></ol>'+
+      '<div class="act-tpb"><button type="button" class="btn btn-ghost" id="act-tada-c" onclick="actTadaCopiar()"'+(l.length?'':' disabled')+'>Copiar script</button><small id="act-tada-m" role="status"></small></div>'+
+      '<div class="act-tpr"><label for="act-tada-r">Al terminar, pulsa «Copiar resultado» en Tada y pégalo aquí:</label><textarea id="act-tada-r" rows="3" placeholder="Pega aquí el resultado"></textarea><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaResultado()">Marcar como desactivados</button></div></details>';
   m.innerHTML='<div class="act-hc"><div class="act-hh"><b>Desactivar en Tada</b><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaCerrar()">Cerrar</button></div><div class="act-tp">'+
-    '<p><b>'+l.length+(l.length===1?' código':' códigos')+'</b> '+(haySel?'seleccionados':'de la pestaña Apagar')+' (activos en Tada y sin stock suficiente).</p>'+
-    '<ol><li>Pulsa <b>Copiar script</b>.</li><li>Abre <b>Tada → Inventario</b> (con tu sesión iniciada), pulsa <b>F12</b> y entra a la pestaña <b>Consola</b>.</li><li>Pega con <b>Ctrl+V</b> y <b>Enter</b>. Si Chrome pide escribir <b>allow pasting</b>, escríbelo y vuelve a pegar.</li><li>En el panel que aparece: <b>Simular</b> (no cambia nada), luego <b>Desactivar 1 de prueba</b> y, si quedó bien, <b>Desactivar todos</b>.</li></ol>'+
-    '<div class="act-tpb"><button type="button" class="btn btn-primary" id="act-tada-c" onclick="actTadaCopiar()"'+(l.length?'':' disabled')+'>Copiar script</button><small id="act-tada-m" role="status"></small></div>'+
-    '<div class="act-tpr"><label for="act-tada-r">Al terminar, pulsa «Copiar resultado» en Tada y pégalo aquí para marcarlos como desactivados:</label><textarea id="act-tada-r" rows="3" placeholder="Pega aquí el resultado"></textarea><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaResultado()">Marcar como desactivados</button></div>'+
-    '</div></div>';
+    '<p><b>'+l.length+(l.length===1?' código':' códigos')+'</b> '+(haySel?'seleccionados':'de la pestaña Apagar')+' (activos en Tada y sin stock suficiente).</p>'+cuerpo+'</div></div>';
   m.onclick=function(e){ if(e.target===m) actTadaCerrar(); };
   document.body.appendChild(m);
 }
 function actTadaCerrar(){ var m=document.getElementById('act-tada'); if(m) m.remove(); }
+function actTadaEnviar(){
+  var l=_actTadaLista(); if(!l.length) return;
+  var men=document.getElementById('act-tada-m'); if(men) men.textContent='Enviando…';
+  window.postMessage({ tipo:'tada-ext-lista', lista:l.map(function(x){ return x.r.d; }) },location.origin);
+}
 function actTadaCopiar(){
   var l=_actTadaLista(), men=document.getElementById('act-tada-m'); if(!l.length) return;
   if(men) men.textContent='Preparando…';
@@ -648,15 +671,19 @@ function actTadaCopiar(){
   }).then(function(){ if(men) men.textContent='Copiado: '+l.length+(l.length===1?' código':' códigos')+'. Ahora pégalo en la consola de Tada.'; })
     .catch(function(){ if(men) men.textContent='No se pudo copiar. Recarga la página e inténtalo de nuevo.'; });
 }
-/* el script de Tada devuelve qué códigos quedaron apagados; aquí se registran (con quién y cuándo) */
+/* registra como apagados (con quién y cuándo) los códigos que Tada confirmó; devuelve cuántos */
+function _actTadaAplicar(j){
+  var hechos={}; (j&&j.apagados||[]).concat(j&&j.yaApagados||[]).forEach(function(d){ if(typeof d==='string') hechos[d]=true; });
+  var rs=(ACT.tada||[]).filter(function(r){ return hechos[r.d]&&r.id!==undefined&&r.on!==false; });
+  rs.forEach(function(r){ actMarcar(r.id,false,false,true); });
+  return rs.length;
+}
 function actTadaResultado(){
   var ta=document.getElementById('act-tada-r'), men=document.getElementById('act-tada-m'), j;
   try{ j=JSON.parse((ta&&ta.value)||''); }catch(e){ if(men) men.textContent='El resultado no se entiende. Pulsa «Copiar resultado» en Tada y pégalo completo.'; return; }
-  var hechos={}; (j.apagados||[]).concat(j.yaApagados||[]).forEach(function(d){ hechos[d]=true; });
-  var rs=(ACT.tada||[]).filter(function(r){ return hechos[r.d]&&r.id!==undefined&&r.on!==false; });
-  if(!rs.length){ if(men) men.textContent='No hay códigos para marcar con ese resultado.'; return; }
-  rs.forEach(function(r){ actMarcar(r.id,false,false,true); });
-  showToast(rs.length+(rs.length===1?' código marcado':' códigos marcados')+' como apagados','ok'); actTadaCerrar();
+  var n=_actTadaAplicar(j);
+  if(!n){ if(men) men.textContent='No hay códigos para marcar con ese resultado.'; return; }
+  showToast(n+(n===1?' código marcado':' códigos marcados')+' como apagados','ok'); actTadaCerrar();
 }
 
 /* ── exportar la propuesta ── */
@@ -740,6 +767,7 @@ function _actVivoIniciar(){
   document.addEventListener('pointerdown',function(){ var ac=ACT._ac; if(ac&&ac.state==='suspended') ac.resume(); else if(!ac&&ACT.sonido) _actAudio(); if(ACT.cfg.voz&&!ACT._cal) _actCalienta(); },{passive:true});
   try{ if(window.speechSynthesis) window.speechSynthesis.addEventListener('voiceschanged',function(){ ACT._cal=false; }); }catch(e){}
   window.addEventListener('focus',function(){ if(CURRENT_PAGE==='activacion') _actSync('todo'); });
+  _actTadaMensajes();
 }
 /* ── alarma de «sin stock»: cuando una salida, un M-T o un conteo deja un producto por debajo del mínimo ── */
 function _actAudio(){
@@ -1018,7 +1046,7 @@ function actAlarmaVer(){
 }
 
 /* al volver a la pantalla (navTo) se pone al día si quedó pendiente */
-function actAlEntrar(){ _actGalQuitar(); if(ACT.tada&&!ACT.sync) _actSync('todo'); }
+function actAlEntrar(){ _actTadaMensajes(); _actGalQuitar(); if(ACT.tada&&!ACT.sync) _actSync('todo'); }
 
 /* ── submenú de Stock en el menú lateral ── */
 function _setSbGrpStock(abrir){

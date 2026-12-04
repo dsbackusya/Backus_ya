@@ -1,38 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "TaDa Order Scraper",
-  "version": "4.0",
-  "description": "Captura pedidos de TaDa Delivery y los envía a Tada",
-
-  "permissions": [
-    "storage",
-    "activeTab",
-    "alarms"
-  ],
-
-  "host_permissions": [
-    "https://seller.tadadelivery.com.pe/*",
-    "https://gqnhxityftpjnhkkajxx.supabase.co/*"
-  ],
-
+  "name": "Tada · Desactivar códigos",
+  "version": "1.0.0",
+  "description": "Desactiva en Tada Delivery los códigos sin stock que propone Activación de códigos, sin pegar scripts.",
+  "permissions": ["storage"],
   "content_scripts": [
     {
+      "matches": ["https://backusya.vercel.app/*"],
+      "js": ["puente_app.js"],
+      "run_at": "document_idle"
+    },
+    {
       "matches": ["https://seller.tadadelivery.com.pe/*"],
-      "js": ["content_script.js"],
+      "js": ["tada_core.js", "tada.js"],
       "run_at": "document_idle"
     }
-  ],
-
-  "background": {
-    "service_worker": "background.js"
-  },
-
-  "action": {
-    "default_popup": "popup.html",
-    "default_icon": {
-      "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
-    }
-  }
+  ]
 }
