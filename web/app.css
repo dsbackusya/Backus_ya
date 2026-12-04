@@ -5309,3 +5309,7 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .stk-t tr[aria-pressed]:focus-visible,.stk-cd[aria-pressed]:focus-visible{outline:2px solid #B5A5FA;outline-offset:-2px}
 @media (pointer:coarse){.stk-sbt,.act-pb,.act-md button,.act-al-ok,.stk-delb{min-height:40px}#act-gal .g-x{min-width:40px;min-height:40px}}
 @media (prefers-reduced-motion:reduce){.act-al.in{animation:none}#act-gal,#act-gal.out,.act-al.out{transition:opacity 120ms linear;transform:none}.act-mb,.act-hc,.act-mod{transition:none}.act-pb,.act-md button,.act-al-ok,.stk-delb{transition:none}}
+.act-tadab{height:38px;padding:0 14px;white-space:nowrap}
+.act-tp{display:grid;gap:14px;padding:16px 18px;overflow:auto;color:var(--text2);font-size:13px;line-height:1.55}.act-tp p{margin:0;color:var(--text)}.act-tp ol{margin:0;padding-left:20px;display:grid;gap:6px}.act-tp b{color:var(--text);font-weight:600}
+.act-tpb{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.act-tpb small{color:var(--text3)}
+.act-tpr{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}.act-tpr label{font-size:12px;color:var(--text3)}.act-tpr textarea{width:100%;resize:vertical;background:var(--bg);color:var(--text);border:1px solid var(--border2);border-radius:10px;padding:10px;font:12px ui-monospace,Consolas,monospace}.act-tpr .btn{justify-self:start}
