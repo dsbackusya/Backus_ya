@@ -858,7 +858,7 @@ var _STK_LAB={ok:'Con stock',no:'Sin stock',ng:'Negativo'}, _STK_COL={ok:'var(--
 function _stkFila(r,mx){
   var e=r.stock>0?'ok':(r.stock<0?'ng':'no');
   var sel=_STK_SEL.on, ck=sel?_stkChkHtml(r):'';
-  return '<tr data-row="'+r._row+'"'+(sel&&_STK_SEL.ids[r._row]?' class="stk-on"':'')+' onclick="'+(sel?'stkSelTog('+r._row+')':'stkAbrir('+r._row+')')+'" tabindex="0" role="button" data-kb aria-label="'+(sel?'Seleccionar ':'Abrir detalle de ')+esc(r.desc)+'">'+
+  return '<tr data-row="'+r._row+'"'+(sel&&_STK_SEL.ids[r._row]?' class="stk-on"':'')+' onclick="'+(sel?'stkSelTog('+r._row+')':'stkAbrir('+r._row+')')+'" tabindex="0" role="button" data-kb'+(sel?' aria-pressed="'+(!!_STK_SEL.ids[r._row])+'"':'')+' aria-label="'+(sel?'Seleccionar ':'Abrir detalle de ')+esc(r.desc)+'">'+
     '<td>'+(sel?'<div class="stk-sw">'+ck+'<div>':'')+'<div class="stk-pn">'+esc(r.desc)+'</div><div class="stk-ps"><span class="sk">'+esc(r.sku)+'</span>'+
       (r.marca?'<i class="dot"></i><span>'+esc(r.marca)+'</span>':'')+(r.categoria?'<i class="dot"></i><span>'+esc(r.categoria)+'</span>':'')+'</div>'+(sel?'</div></div>':'')+'</td>'+
     '<td class="r"><div class="stk-mv"><span class="e" title="Entradas">+'+fmt(r.entradas)+'</span><span class="s" title="Salidas">−'+fmt(r.salidas)+'</span>'+(r.mt?'<span class="m" title="Mermas y traslados">M-T '+fmt(r.mt)+'</span>':'')+'</div></td>'+
@@ -897,7 +897,7 @@ function _stkCard(r){
   var e=r.stock>0?'ok':(r.stock<0?'ng':'no'), mx=DATA._stockMax||1;
   var tag=e==='no'?'<span class="stk-tg no">Sin stock</span>':(e==='ng'?'<span class="stk-tg ng">Negativo</span>':'');
   var sel=_STK_SEL.on;
-  return '<div class="stk-cd'+(sel&&_STK_SEL.ids[r._row]?' stk-on':'')+'" data-row="'+r._row+'" onclick="'+(sel?'stkSelTog('+r._row+')':'stkAbrir('+r._row+')')+'" tabindex="0" role="button" data-kb aria-label="'+(sel?'Seleccionar ':'Abrir detalle de ')+esc(r.desc)+'">'+
+  return '<div class="stk-cd'+(sel&&_STK_SEL.ids[r._row]?' stk-on':'')+'" data-row="'+r._row+'" onclick="'+(sel?'stkSelTog('+r._row+')':'stkAbrir('+r._row+')')+'" tabindex="0" role="button" data-kb'+(sel?' aria-pressed="'+(!!_STK_SEL.ids[r._row])+'"':'')+' aria-label="'+(sel?'Seleccionar ':'Abrir detalle de ')+esc(r.desc)+'">'+
     (sel?'<div class="stk-cw">'+_stkChkHtml(r)+'</div>':'')+
     '<div class="stk-n1">'+esc(r.desc)+'</div>'+
     '<div class="stk-m1"><span class="sk">'+esc(r.sku)+'</span>'+(r.marca?'<i></i><span>'+esc(r.marca)+'</span>':'')+tag+'</div>'+
@@ -1301,7 +1301,7 @@ function _stkSelUi(){
 function stkSelModo(){ _STK_SEL.on=!_STK_SEL.on; _STK_SEL.ids={}; _filterStock(); }
 function _stkSelPintar(){
   Array.prototype.forEach.call(document.querySelectorAll('#stock-root [data-row]'),function(e){
-    var on=!!_STK_SEL.ids[e.getAttribute('data-row')]; e.classList.toggle('stk-on',on); var c=e.querySelector('.stk-ci'); if(c) c.checked=on; });
+    var on=!!_STK_SEL.ids[e.getAttribute('data-row')]; e.classList.toggle('stk-on',on); e.setAttribute('aria-pressed',on?'true':'false'); var c=e.querySelector('.stk-ci'); if(c) c.checked=on; });
   _stkSelUi();
 }
 function stkSelTog(row){ if(_STK_SEL.ids[row]) delete _STK_SEL.ids[row]; else _STK_SEL.ids[row]=true; _stkSelPintar(); }
