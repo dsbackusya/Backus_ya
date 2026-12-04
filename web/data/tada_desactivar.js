@@ -8,6 +8,66 @@
    (tools/build_tada.py arma el script de web/data/tada_desactivar.js a partir de este archivo).
    Solo toca el interruptor «En stock / Fuera de stock» de cada producto de la lista; nunca el de «Tienda abierta».
    opts: { lista: [descripciones], accion: 'apagar' | 'encender', alTerminar(resultado), alCerrar() } */
+
+/* ── estilos del panel y del botón flotante (se inyectan una sola vez) ── */
+function tdxEstilos() {
+  if (document.getElementById('tdx-estilos')) return;
+  var st = document.createElement('style'); st.id = 'tdx-estilos';
+  st.textContent = [
+    '.tdx,.tdx-pill{--surface:#16161b;--surface2:#1d1d24;--bg:#0e0e12;--line:#2a2a33;--line2:#363641;--text:#f2f2f5;--text2:#b9b9c6;--text3:#83838f;--accent:#6d5ef0;--accent-soft:#b5a5fa;--off:#e5484d;--off-soft:#ff8a9b;--on:#3fc58a;--on-soft:#7be0b2;--warn:#f2b04b;--eo:cubic-bezier(.23,1,.32,1);--act:var(--off);--act-soft:var(--off-soft);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}',
+    '.tdx[data-accion=on],.tdx-pill[data-accion=on]{--act:var(--on);--act-soft:var(--on-soft)}',
+    '.tdx *{box-sizing:border-box}.tdx button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}.tdx-pill{cursor:pointer;border:0;padding:0}',
+    '.tdx button:focus-visible,.tdx-pill:focus-visible{outline:2px solid var(--accent-soft);outline-offset:2px}',
+    '.tdx .tn,.tdx-pill .tn{font-variant-numeric:tabular-nums}',
+    /* botón flotante */
+    '.tdx-pill{position:fixed;right:18px;bottom:18px;z-index:2147483646;display:flex;align-items:center;gap:10px;height:44px;padding:0 8px 0 14px;border-radius:999px;background:#17171d;box-shadow:0 10px 28px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.08);transform-origin:bottom right;transition:opacity 180ms var(--eo),transform 180ms var(--eo),box-shadow 180ms var(--eo)}',
+    '.tdx-pill[data-oculto=true]{opacity:0;transform:scale(.95) translateY(4px);pointer-events:none}.tdx-pill:active{transform:scale(.97)}',
+    '.tdx-pill .ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--act) 22%,transparent);color:var(--act-soft)}',
+    '.tdx-pill .tx{font-weight:600;white-space:nowrap}.tdx-pill .n{min-width:28px;height:28px;border-radius:999px;display:grid;place-items:center;background:var(--act);color:#fff;font-weight:700;font-size:12.5px;padding:0 8px}',
+    '@media (hover:hover) and (pointer:fine){.tdx-pill:hover{box-shadow:0 14px 34px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.16)}}',
+    /* panel */
+    '.tdx{position:fixed;right:18px;bottom:18px;z-index:2147483647;width:min(420px,calc(100vw - 36px));max-height:calc(100vh - 36px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line2);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.5);transform-origin:bottom right;opacity:1;transform:none;transition:opacity 220ms var(--eo),transform 220ms var(--eo)}',
+    '.tdx[data-abierto=false]{opacity:0;transform:translateY(10px) scale(.96);pointer-events:none;transition-duration:150ms}',
+    '.tdx .ph{display:flex;align-items:center;gap:12px;padding:16px 16px 12px}',
+    '.tdx .chip{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--act) 18%,transparent);color:var(--act-soft)}',
+    '.tdx h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text)}.tdx .ph p{margin:0;color:var(--text3);font-size:12px}',
+    '.tdx .x{margin-left:auto;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--text3);transition:transform 140ms var(--eo),background-color 160ms var(--eo)}.tdx .x:active{transform:scale(.94)}',
+    '@media (hover:hover) and (pointer:fine){.tdx .x:hover{background:var(--surface2);color:var(--text)}}',
+    '.tdx .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 16px 12px}',
+    '.tdx .st{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface2);color:var(--text3);font-size:12px;border:1px solid transparent;transition:background-color 200ms var(--eo),color 200ms var(--eo),border-color 200ms var(--eo)}',
+    '.tdx .st .d{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:10.5px;font-weight:700;background:var(--line2);color:var(--text2)}',
+    '.tdx .st[data-s=actual]{color:var(--text);border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--surface2))}.tdx .st[data-s=actual] .d{background:var(--accent);color:#fff}',
+    '.tdx .st[data-s=hecho]{color:var(--text2)}.tdx .st[data-s=hecho] .d{background:var(--on);color:#06251a}',
+    '.tdx .bar{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 8px;color:var(--text3);font-size:12px}',
+    '.tdx .bar button{color:var(--accent-soft);font-size:12px;padding:6px 8px;border-radius:8px}',
+    '.tdx .lista{overflow:auto;margin:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);max-height:210px;min-height:64px}',
+    '.tdx .it{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);cursor:pointer;transition:background-color 160ms var(--eo)}',
+    '.tdx .it:first-child{border-top:0}.tdx .it[data-e=corriendo]{background:color-mix(in srgb,var(--accent) 10%,transparent)}',
+    '.tdx .it .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--text)}.tdx .it[data-e=hecho] .nm{color:var(--text2)}',
+    '.tdx .cb{width:18px;height:18px;border-radius:6px;border:1.5px solid var(--line2);display:grid;place-items:center;color:transparent;transition:background-color 140ms var(--eo),border-color 140ms var(--eo)}',
+    '.tdx .it[aria-checked=true] .cb{background:var(--accent);border-color:var(--accent);color:#fff}',
+    '.tdx .est{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text3);white-space:nowrap}',
+    '.tdx .est[data-k=hecho]{color:var(--on-soft)}.tdx .est[data-k=sim]{color:var(--warn)}.tdx .est[data-k=nf],.tdx .est[data-k=err],.tdx .est[data-k=dup]{color:var(--off-soft)}',
+    '.tdx .spin{animation:tdxg 700ms linear infinite;color:var(--accent-soft)}@keyframes tdxg{to{transform:rotate(360deg)}}',
+    '.tdx .prog{margin:12px 16px 0}.tdx .prog[hidden]{display:none}.tdx .prog .t{display:flex;justify-content:space-between;color:var(--text3);font-size:12px;margin-bottom:6px}',
+    '.tdx .prog .r{height:4px;border-radius:999px;background:var(--line);overflow:hidden}.tdx .prog .r i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:var(--accent);transition:transform 260ms var(--eo)}',
+    '.tdx .aviso{margin:10px 16px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--warn) 12%,var(--surface2));border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);color:var(--text);font-size:12px}.tdx .aviso[hidden]{display:none}',
+    '.tdx .res{margin:12px 16px 0;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--on) 10%,var(--surface2));border:1px solid color-mix(in srgb,var(--on) 35%,transparent)}.tdx .res[hidden]{display:none}',
+    '.tdx .res b{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text)}.tdx .res .cs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}',
+    '.tdx .res .cs span{padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line2);font-size:11.5px;color:var(--text2)}.tdx .res small{display:block;margin-top:8px;color:var(--text3);font-size:11.5px}',
+    '.tdx .pf{display:flex;gap:8px;padding:14px 16px 16px}',
+    '.tdx .cta{position:relative;flex:1;height:44px;border-radius:12px;font-weight:600;font-size:13.5px;color:#fff;background:var(--accent);overflow:hidden;transition:transform 140ms var(--eo),opacity 200ms var(--eo)}',
+    '.tdx .cta:active{transform:scale(.98)}.tdx .cta[disabled]{opacity:.45;pointer-events:none}',
+    '.tdx .cta.fuerte{background:color-mix(in srgb,var(--act) 28%,var(--surface2));color:var(--text);border:1px solid color-mix(in srgb,var(--act) 55%,transparent)}',
+    '.tdx .cta .rel{position:absolute;inset:0;background:var(--act);clip-path:inset(0 100% 0 0);transition:clip-path 200ms var(--eo)}.tdx .cta.sost .rel{clip-path:inset(0 0 0 0);transition:clip-path 1200ms linear}.tdx .cta span{position:relative}',
+    '.tdx .sec{height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);color:var(--text2);font-weight:500;transition:transform 140ms var(--eo)}.tdx .sec:active{transform:scale(.97)}.tdx .sec[hidden]{display:none}',
+    '.tdx .ayuda{padding:0 16px 14px;margin-top:-6px;color:var(--text3);font-size:11.5px;text-align:center}',
+    '@media (pointer:coarse){.tdx .x,.tdx .bar button{min-width:44px;min-height:44px}.tdx .it{padding:12px}}',
+    '@media (prefers-reduced-motion:reduce){.tdx,.tdx[data-abierto=false],.tdx-pill{transition:opacity 120ms linear;transform:none}.tdx .spin{animation-duration:1.6s}.tdx .prog .r i{transition:none}}'
+  ].join('\n');
+  document.head.appendChild(st);
+}
+
 function iniciarTadaDesactivar(opts) {
   'use strict';
   opts = opts || {};
@@ -19,7 +79,7 @@ function iniciarTadaDesactivar(opts) {
     alert('Abre primero el Inventario de Tada (seller.tadadelivery.com.pe/v2/inventory).');
     return null;
   }
-  if (window.__tadaDes && window.__tadaDes.cerrar) { try { window.__tadaDes.cerrar(); } catch (e) { /* ignorar */ } }
+  if (window.__tadaDes && window.__tadaDes.cerrar) { try { window.__tadaDes.cerrar(true); } catch (e) { /* ignorar */ } }
 
   /* ── utilidades ── */
   function arreglar(s) { s = String(s || ''); if (/[ÃÂ]/.test(s)) { try { return decodeURIComponent(escape(s)); } catch (e) { /* ignorar */ } } return s; }
@@ -78,7 +138,7 @@ function iniciarTadaDesactivar(opts) {
     })[0] || null;
   }
 
-  /* modo: 'simular' no cambia nada; 'aplicar' apaga el interruptor */
+  /* modo: 'simular' no cambia nada; 'aplicar' mueve el interruptor */
   async function procesar(desc, modo) {
     var obj = norm(desc), m = await buscar(desc);
     if (!m.length) return { r: 'no_encontrado' };
@@ -88,89 +148,152 @@ function iniciarTadaDesactivar(opts) {
     if (sw.getAttribute('aria-checked') === FINAL) return { r: 'ya_hecho' };
     if (modo === 'simular') return { r: 'se_cambiaria' };
     sw.click();
-    var apagado = function () { var f = coincidencias(obj)[0]; var s = f && interruptor(f); return !!s && s.getAttribute('aria-checked') === FINAL; };
-    var ok = await esperar(apagado, 2500);
+    var listo = function () { var f = coincidencias(obj)[0]; var s = f && interruptor(f); return !!s && s.getAttribute('aria-checked') === FINAL; };
+    var ok = await esperar(listo, 2500);
     if (!ok) {
       var pop = popupVisible();
       if (pop) {
         var b = botonConfirmar(pop);
         if (!b) return { r: 'popup_desconocido', d: textoDe(pop).slice(0, 140) };
-        b.click(); ok = await esperar(apagado, ESPERA_CAMBIO);
+        b.click(); ok = await esperar(listo, ESPERA_CAMBIO);
       }
     }
     return ok ? { r: 'hecho' } : { r: 'sin_confirmar' };
   }
 
   /* ── panel ── */
-  var estado = { corriendo: false, parar: false, res: null };
-  var p = document.createElement('div'); p.id = 'tada-des';
-  p.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;width:400px;max-height:84vh;display:flex;flex-direction:column;gap:8px;font:13px/1.4 system-ui,sans-serif;background:#141418;color:#eee;border:1px solid #6d5ef0;border-radius:14px;padding:14px;box-shadow:0 16px 40px rgba(0,0,0,.45)';
-  var bs = 'border:0;border-radius:9px;padding:9px 12px;font:600 12px system-ui;cursor:pointer;color:#fff;background:#3a3a45';
-  p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">' + VERBO + ' en Tada</b><button data-a="cerrar" style="' + bs + ';padding:5px 9px">×</button></div>' +
-    '<div style="color:#b9b9c6">Marca los códigos que quieres ' + (ENC ? 'activar' : 'desactivar') + '. Empieza con «Simular»: no cambia nada.</div>' +
-    '<div style="display:flex;gap:8px;align-items:center;color:#b9b9c6"><button data-a="marcar" style="' + bs + ';padding:5px 9px;font-weight:500">Marcar todos</button><button data-a="quitar" style="' + bs + ';padding:5px 9px;font-weight:500">Quitar todos</button><span id="tada-des-n" style="margin-left:auto"></span></div>' +
-    '<div id="tada-des-lista" style="overflow:auto;max-height:22vh;background:#0c0c10;border-radius:9px;padding:6px 8px">' + LISTA.map(function (d, i) { return '<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer;font-size:12px"><input type="checkbox" data-i="' + i + '" checked style="margin-top:2px;accent-color:#6d5ef0"><span></span></label>'; }).join('') + '</div>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap"><button data-a="simular" style="' + bs + '">Simular</button><button data-a="uno" style="' + bs + ';background:#6d5ef0">' + VERBO + ' 1 de prueba</button><button data-a="todos" style="' + bs + ';background:#d6454a" id="tada-des-b-todos">' + VERBO + ' marcados</button><button data-a="parar" style="' + bs + '">Detener</button></div>' +
-    '<div id="tada-des-prog" style="color:#b9b9c6"></div>' +
-    '<div id="tada-des-log" style="overflow:auto;flex:1;min-height:80px;max-height:44vh;background:#0c0c10;border-radius:9px;padding:8px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap"></div>' +
-    '<button data-a="copiar" style="' + bs + ';display:none" id="tada-des-copiar">Copiar resultado (para pegarlo en la app)</button>';
-  document.body.appendChild(p);
-  var log = p.querySelector('#tada-des-log'), prog = p.querySelector('#tada-des-prog');
-  Array.prototype.forEach.call(p.querySelectorAll('#tada-des-lista label span'), function (sp, i) { sp.textContent = LISTA[i]; });
-  function activos() { var on = {}; Array.prototype.forEach.call(p.querySelectorAll('#tada-des-lista input'), function (c) { if (c.checked) on[c.getAttribute('data-i')] = true; }); return LISTA.filter(function (d, i) { return on[i]; }); }
-  function cuenta() { var n = activos().length; p.querySelector('#tada-des-n').textContent = n + ' de ' + LISTA.length + ' marcados'; p.querySelector('#tada-des-b-todos').textContent = VERBO + ' ' + (n === LISTA.length ? 'todos' : 'marcados (' + n + ')'); }
-  cuenta();
-  function linea(t, c) { var d = document.createElement('div'); d.textContent = t; if (c) d.style.color = c; log.appendChild(d); log.scrollTop = log.scrollHeight; }
-  var ETQ = { hecho: [ENC ? '✓ encendido' : '✓ apagado', '#5ad19a'], ya_hecho: [ENC ? '• ya estaba encendido' : '• ya estaba apagado', '#9aa'], se_cambiaria: [ENC ? '→ se encendería' : '→ se apagaría', '#f2b04b'], no_encontrado: ['✗ no encontrado en Tada', '#ff8a9b'], duplicado: ['✗ duplicado, no se toca', '#ff8a9b'], sin_confirmar: ['✗ no se confirmó el cambio', '#ff8a9b'], popup_desconocido: ['✗ ventana desconocida', '#ff8a9b'], error: ['✗ error', '#ff8a9b'] };
+  tdxEstilos();
+  var IC = {
+    pend: '<svg width="14" height="14" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="currentColor" opacity=".4"/></svg>',
+    spin: '<svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',
+    ok: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    sim: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    ya: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+    nf: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  };
+  var E = {
+    pend: ['pend', 'Pendiente'], corriendo: ['spin', 'Procesando'], sim: ['sim', ENC ? 'Se encendería' : 'Se apagaría'], hecho: ['ok', ENC ? 'Encendido' : 'Apagado'],
+    ya: ['ya', ENC ? 'Ya estaba encendido' : 'Ya estaba apagado'], nf: ['nf', 'No encontrado'], dup: ['nf', 'Duplicado, no se toca'], err: ['nf', 'No se pudo']
+  };
+  var S = { paso: 1, corriendo: false, parar: false, mar: LISTA.map(function () { return true; }), est: LISTA.map(function () { return 'pend'; }), det: {}, res: null };
 
-  async function correr(modo, maxAplicados) {
-    if (estado.corriendo) return;
-    var L = activos();
-    if (!L.length) { linea('No hay códigos marcados.', '#ff8a9b'); return; }
-    if (modo === 'aplicar' && maxAplicados !== 1 && !confirm('Se van a ' + (ENC ? 'ACTIVAR' : 'DESACTIVAR') + ' hasta ' + L.length + ' productos en Tada.\n\n¿Seguir?')) return;
-    estado.corriendo = true; estado.parar = false; estado.res = { version: 1, accion: ENC ? 'encender' : 'apagar', fecha: new Date().toISOString(), modo: modo, apagados: [], yaApagados: [], encendidos: [], yaEncendidos: [], noEncontrados: [], otros: [] };
-    var CAMBIADOS = ENC ? 'encendidos' : 'apagados', YA = ENC ? 'yaEncendidos' : 'yaApagados';
-    linea('── ' + (modo === 'simular' ? 'Simulación' : (ENC ? 'Activando' : 'Desactivando')) + ' ──', '#b5a5fa');
-    var aplicados = 0;
-    for (var i = 0; i < L.length; i++) {
-      if (estado.parar) { linea('Detenido.', '#f2b04b'); break; }
-      prog.textContent = 'Procesando ' + (i + 1) + ' de ' + L.length;
-      var d = L[i], r;
+  var p = document.createElement('div'); p.id = 'tada-des'; p.className = 'tdx'; p.dataset.accion = ENC ? 'on' : 'off'; p.dataset.abierto = 'false';
+  p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'tdx-t');
+  p.innerHTML =
+    '<div class="ph"><span class="chip" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></span>' +
+    '<div><h3 id="tdx-t">' + VERBO + ' en Tada</h3><p><span class="tn">' + LISTA.length + '</span> ' + (LISTA.length === 1 ? 'código' : 'códigos') + ' de la app</p></div>' +
+    '<button type="button" class="x" data-a="cerrar" aria-label="Cerrar panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+    '<div class="steps" id="tdx-steps"></div>' +
+    '<div class="bar"><span class="tn" id="tdx-mar"></span><span><button type="button" data-a="marcar">Marcar todos</button><button type="button" data-a="quitar">Quitar</button></span></div>' +
+    '<div class="lista" id="tdx-lista" role="group" aria-label="Códigos"></div>' +
+    '<div class="prog" id="tdx-prog" hidden aria-live="polite"><div class="t"><span class="tn" id="tdx-prog-t"></span><span class="tn" id="tdx-prog-p"></span></div><div class="r"><i id="tdx-prog-i"></i></div></div>' +
+    '<div class="aviso" id="tdx-aviso" hidden role="alert"></div>' +
+    '<div class="res" id="tdx-res" hidden role="status"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tdx-res-t"></span></b><div class="cs" id="tdx-res-c"></div><small id="tdx-res-s"></small></div>' +
+    '<div class="pf"><button type="button" class="sec" data-a="parar" id="tdx-parar" hidden>Detener</button><button type="button" class="cta" id="tdx-cta"><i class="rel"></i><span id="tdx-cta-t"></span></button></div>' +
+    '<div class="ayuda" id="tdx-ayuda"></div>';
+  document.body.appendChild(p);
+  var $ = function (id) { return p.querySelector('#' + id); };
+
+  function nMar() { return S.mar.filter(Boolean).length; }
+  function pendientes() { return LISTA.filter(function (d, i) { return S.mar[i] && (S.est[i] === 'sim' || S.est[i] === 'pend'); }).length; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pintar() {
+    var v = VERBO, n = nMar(), pasos = ['Simular', 'Probar con 1', v + ' todos'];
+    $('tdx-mar').textContent = n + ' de ' + LISTA.length + ' marcados';
+    $('tdx-steps').innerHTML = pasos.map(function (t, i) { var s = S.paso > i + 1 ? 'hecho' : (S.paso === i + 1 ? 'actual' : 'pend'); return '<div class="st" data-s="' + s + '"><span class="d">' + (s === 'hecho' ? '✓' : (i + 1)) + '</span><span>' + t + '</span></div>'; }).join('');
+    $('tdx-lista').innerHTML = LISTA.map(function (d, i) {
+      var e = E[S.est[i]], det = S.det[i] ? ' title="' + esc(S.det[i]) + '"' : '';
+      return '<div class="it" role="checkbox" tabindex="0" aria-checked="' + S.mar[i] + '" data-i="' + i + '" data-e="' + S.est[i] + '"><span class="cb"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="nm" title="' + esc(d) + '">' + esc(d) + '</span><span class="est" data-k="' + (S.est[i] === 'err' || S.est[i] === 'dup' ? S.est[i] : S.est[i]) + '"' + det + '>' + IC[e[0]] + e[1] + '</span></div>';
+    }).join('');
+    var cta = $('tdx-cta'), t = $('tdx-cta-t');
+    cta.classList.toggle('fuerte', S.paso === 3); cta.disabled = S.corriendo || (n === 0 && S.paso < 4);
+    t.textContent = S.paso === 1 ? 'Simular · no cambia nada' : S.paso === 2 ? v + ' 1 de prueba' : S.paso === 3 ? 'Mantén para ' + v.toLowerCase() + ' ' + pendientes() + ' más' : 'Cerrar';
+    $('tdx-ayuda').textContent = S.paso === 1 ? 'Primero se simula: Tada no cambia.' : S.paso === 2 ? 'Se aplica a un solo código para comprobar.' : S.paso === 3 ? 'Mantén pulsado 1 segundo para confirmar.' : '';
+    $('tdx-parar').hidden = !S.corriendo;
+  }
+  function aviso(t) { var a = $('tdx-aviso'); a.textContent = t || ''; a.hidden = !t; }
+
+  async function correr(modo, solo1) {
+    if (S.corriendo) return;
+    var L = LISTA.map(function (d, i) { return i; }).filter(function (i) { return S.mar[i] && !(modo === 'aplicar' && S.est[i] === 'hecho'); });
+    if (!L.length) { aviso('No hay códigos marcados.'); return; }
+    S.corriendo = true; S.parar = false; aviso('');
+    if (!S.res) S.res = { version: 1, accion: ENC ? 'encender' : 'apagar', fecha: new Date().toISOString(), modo: modo, apagados: [], yaApagados: [], encendidos: [], yaEncendidos: [], noEncontrados: [], otros: [] };
+    var CAMB = ENC ? 'encendidos' : 'apagados', YA = ENC ? 'yaEncendidos' : 'yaApagados', hechos = 0, total = L.length, rr = S.res;
+    function quitar(arr, d) { var k = arr.indexOf(d); if (k >= 0) arr.splice(k, 1); }
+    $('tdx-prog').hidden = false; $('tdx-res').hidden = true; pintar();
+    for (var k = 0; k < L.length; k++) {
+      if (S.parar) { aviso('Detenido.'); break; }
+      var i = L[k], d = LISTA[i], r;
+      S.est[i] = 'corriendo'; pintar(); $('tdx-prog-t').textContent = 'Procesando ' + (k + 1) + ' de ' + total; $('tdx-prog-p').textContent = Math.round(k / total * 100) + '%'; $('tdx-prog-i').style.transform = 'scaleX(' + (k / total) + ')';
+      var fila = p.querySelector('.it[data-i="' + i + '"]'); if (fila) fila.scrollIntoView({ block: 'nearest' });
       try { r = await procesar(d, modo); } catch (e) { r = { r: 'error', d: e.message }; }
-      var et = ETQ[r.r] || [r.r, '#eee'];
-      linea(et[0] + ' · ' + d + (r.d ? ' (' + r.d + ')' : ''), et[1]);
-      if (r.r === 'hecho') { estado.res[CAMBIADOS].push(d); aplicados++; }
-      else if (r.r === 'ya_hecho') estado.res[YA].push(d);
-      else if (r.r === 'no_encontrado') estado.res.noEncontrados.push(d);
-      else if (r.r !== 'se_cambiaria') estado.res.otros.push({ d: d, r: r.r, det: r.d || '' });
-      if (r.r === 'popup_desconocido') { linea('Me detengo: apareció una ventana que no reconozco. Revisa el texto de arriba.', '#f2b04b'); break; }
-      if (modo === 'aplicar' && maxAplicados && aplicados >= maxAplicados) { linea('Prueba terminada: revisa en Tada que quedó «Fuera de stock».', '#b5a5fa'); break; }
+      S.det[i] = r.d || '';
+      S.est[i] = { hecho: 'hecho', ya_hecho: 'ya', se_cambiaria: 'sim', no_encontrado: 'nf', duplicado: 'dup' }[r.r] || 'err';
+      if (modo === 'aplicar') {
+        if (r.r === 'hecho') { quitar(rr[YA], d); if (rr[CAMB].indexOf(d) < 0) rr[CAMB].push(d); hechos++; }
+        else if (r.r === 'ya_hecho') { if (rr[YA].indexOf(d) < 0 && rr[CAMB].indexOf(d) < 0) rr[YA].push(d); }
+        else if (r.r === 'no_encontrado') { if (rr.noEncontrados.indexOf(d) < 0) rr.noEncontrados.push(d); }
+        else if (r.r !== 'se_cambiaria') rr.otros.push({ d: d, r: r.r, det: r.d || '' });
+      }
+      pintar(); $('tdx-prog-i').style.transform = 'scaleX(' + ((k + 1) / total) + ')'; $('tdx-prog-p').textContent = Math.round((k + 1) / total * 100) + '%';
+      if (r.r === 'popup_desconocido') { aviso('Me detengo: apareció una ventana de Tada que no reconozco. Dice: «' + (r.d || '') + '»'); break; }
+      if (modo === 'aplicar' && solo1 && hechos >= 1) break;
       await pausa(PAUSA);
     }
-    var R = estado.res; limpiarBusqueda();
-    prog.textContent = 'Listo · ' + (ENC ? 'encendidos ' : 'apagados ') + R[CAMBIADOS].length + (ENC ? ' · ya encendidos ' : ' · ya apagados ') + R[YA].length + ' · no encontrados ' + R.noEncontrados.length + ' · otros ' + R.otros.length;
-    if (modo === 'aplicar') {
-      if (opts.alTerminar && (R[CAMBIADOS].length || R[YA].length)) { try { opts.alTerminar(R); linea('Resultado enviado a la app: los códigos se marcan solos como ' + (ENC ? 'activados' : 'desactivados') + '.', '#5ad19a'); } catch (e) { p.querySelector('#tada-des-copiar').style.display = ''; } }
-      else p.querySelector('#tada-des-copiar').style.display = '';
-    }
-    estado.corriendo = false;
+    S.corriendo = false; limpiarBusqueda();
+    if (modo === 'simular') S.paso = 2;
+    else if (solo1) { S.paso = 3; aviso('Prueba lista: revisa en Tada que el producto quedó ' + (ENC ? '«En stock»' : '«Fuera de stock»') + '.'); }
+    else if (!S.parar && pendientes() === 0) { S.paso = 4; resumen(); }
+    $('tdx-prog').hidden = S.paso === 4; pintar();
+  }
+  function resumen() {
+    var R = S.res, CAMB = ENC ? 'encendidos' : 'apagados', YA = ENC ? 'yaEncendidos' : 'yaApagados', c = R[CAMB].length;
+    $('tdx-res-t').textContent = 'Listo · ' + c + (ENC ? (c === 1 ? ' código encendido' : ' códigos encendidos') : (c === 1 ? ' código apagado' : ' códigos apagados'));
+    $('tdx-res-c').innerHTML = '<span>' + c + (ENC ? ' encendidos' : ' apagados') + '</span><span>' + R[YA].length + (ENC ? ' ya estaban encendidos' : ' ya estaban apagados') + '</span><span>' + R.noEncontrados.length + ' no encontrado' + (R.noEncontrados.length === 1 ? '' : 's') + '</span>';
+    var enviado = false;
+    if (opts.alTerminar && (R[CAMB].length || R[YA].length)) { try { opts.alTerminar(R); enviado = true; } catch (e) { /* ignorar */ } }
+    $('tdx-res-s').innerHTML = enviado ? 'Resultado enviado a la app: los códigos se marcan solos como ' + (ENC ? 'activados' : 'desactivados') + '.' : '<button type="button" data-a="copiar" style="color:var(--accent-soft);padding:6px 0">Copiar resultado para pegarlo en la app</button>';
+    $('tdx-res').hidden = false;
   }
   function copiar() {
-    var t = JSON.stringify(estado.res);
-    var fin = function () { linea('Resultado copiado. Pégalo en la app («' + VERBO + ' en Tada» → «Pegar resultado»).', '#5ad19a'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(fin, function () { prompt('Copia este texto:', t); });
-    else prompt('Copia este texto:', t);
+    var t = JSON.stringify(S.res), fin = function () { aviso('Resultado copiado. Pégalo en la app («' + VERBO + ' en Tada» → «Pegar resultado»).'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(fin, function () { prompt('Copia este texto:', t); }); else prompt('Copia este texto:', t);
   }
-  function cerrar() { estado.parar = true; p.remove(); if (opts.alCerrar) { try { opts.alCerrar(); } catch (e) { /* ignorar */ } } }
+
+  /* mantener pulsado para el paso final (lento donde se decide; al soltar, vuelve rápido) */
+  var hold = null, cta = $('tdx-cta');
+  function inicioHold() { if (S.paso !== 3 || S.corriendo || pendientes() < 1 || hold) return; cta.classList.add('sost'); hold = setTimeout(function () { hold = null; cta.classList.remove('sost'); correr('aplicar', false); }, 1200); }
+  function finHold() { if (hold) { clearTimeout(hold); hold = null; } cta.classList.remove('sost'); }
+  cta.addEventListener('pointerdown', function (e) { if (S.paso === 3) { e.preventDefault(); inicioHold(); } });
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { cta.addEventListener(ev, finHold); });
+  cta.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && S.paso === 3) { e.preventDefault(); if (!e.repeat) inicioHold(); } });
+  cta.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') finHold(); });
+  cta.addEventListener('click', function () { if (S.corriendo) return; if (S.paso === 1) correr('simular'); else if (S.paso === 2) correr('aplicar', true); else if (S.paso === 4) cerrar(); });
+
+  function marcar(i) { if (S.corriendo) return; S.mar[i] = !S.mar[i]; pintar(); var f = p.querySelector('.it[data-i="' + i + '"]'); if (f && document.activeElement !== f && p.contains(document.activeElement)) f.focus(); }
   p.addEventListener('click', function (e) {
-    var a = e.target && e.target.getAttribute && e.target.getAttribute('data-a'); if (!a) return;
-    if (a === 'cerrar') cerrar(); else if (a === 'parar') estado.parar = true;
-    else if (a === 'marcar' || a === 'quitar') { Array.prototype.forEach.call(p.querySelectorAll('#tada-des-lista input'), function (c) { c.checked = a === 'marcar'; }); cuenta(); }
-    else if (a === 'simular') correr('simular'); else if (a === 'uno') correr('aplicar', 1); else if (a === 'todos') correr('aplicar'); else if (a === 'copiar') copiar();
+    var it = e.target.closest && e.target.closest('.it'); if (it) { marcar(+it.dataset.i); return; }
+    var a = e.target.closest && e.target.closest('[data-a]'); a = a && a.getAttribute('data-a'); if (!a) return;
+    if (a === 'cerrar') cerrar(); else if (a === 'parar') S.parar = true;
+    else if (a === 'marcar' || a === 'quitar') { if (!S.corriendo) { S.mar = S.mar.map(function () { return a === 'marcar'; }); pintar(); } }
+    else if (a === 'copiar') copiar();
   });
-  p.addEventListener('change', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-i') !== null) cuenta(); });
-  window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm };
-  linea('Listo. Primero pulsa «Simular».', '#b9b9c6');
+  p.addEventListener('keydown', function (e) {
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.classList && e.target.classList.contains('it')) { e.preventDefault(); marcar(+e.target.dataset.i); }
+    else if (e.key === 'Escape' && !S.corriendo) cerrar();
+  });
+
+  function cerrar(sinAviso) {
+    S.parar = true; finHold(); p.dataset.abierto = 'false';
+    setTimeout(function () { p.remove(); }, 160);
+    if (window.__tadaDes && window.__tadaDes.p === p) window.__tadaDes = null;
+    if (!sinAviso && opts.alCerrar) { try { opts.alCerrar(); } catch (e) { /* ignorar */ } }
+  }
+  window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm, p: p };
+  pintar();
+  void p.offsetWidth; p.dataset.abierto = 'true';   /* entra desde la esquina donde estaba el botón */
+  setTimeout(function () { try { cta.focus({ preventScroll: true }); } catch (e) { /* ignorar */ } }, 80);
   return window.__tadaDes;
 }
 

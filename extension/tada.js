@@ -1,4 +1,4 @@
-/* En Tada: cuando la app envía una lista, aparece un botón «Desactivar / Activar en Tada · N» que abre el panel de trabajo. */
+/* En Tada: cuando la app envía una lista, aparece una pastilla «Desactivar / Activar en Tada · N» que abre el panel de trabajo. */
 (function () {
   'use strict';
   var boton = null;
@@ -7,20 +7,24 @@
     quitar();
     if (!lista || !lista.length) return;
     var enc = accion === 'encender';
+    tdxEstilos();
     boton = document.createElement('button');
-    boton.type = 'button'; boton.id = 'tada-des-pill';
-    boton.textContent = (enc ? 'Activar' : 'Desactivar') + ' en Tada · ' + lista.length + (lista.length === 1 ? ' código' : ' códigos');
-    boton.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483646;border:0;border-radius:999px;padding:12px 18px;font:600 13px system-ui,sans-serif;color:#fff;background:#6d5ef0;box-shadow:0 10px 28px rgba(0,0,0,.35);cursor:pointer';
+    boton.type = 'button'; boton.id = 'tada-des-pill'; boton.className = 'tdx-pill'; boton.dataset.accion = enc ? 'on' : 'off'; boton.dataset.oculto = 'true';
+    boton.setAttribute('aria-haspopup', 'dialog');
+    boton.innerHTML = '<span class="ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></span>' +
+      '<span class="tx">' + (enc ? 'Activar' : 'Desactivar') + ' en Tada</span><span class="n tn">' + lista.length + '</span>';
     boton.addEventListener('click', function () {
-      quitar();
+      var b = boton; b.dataset.oculto = 'true';   /* la pastilla se desvanece mientras el panel sale de ella */
       iniciarTadaDesactivar({
         lista: lista,
         accion: enc ? 'encender' : 'apagar',
         alTerminar: function (res) { chrome.storage.local.set({ resultado: res }); chrome.storage.local.remove(['lista', 'accion']); },
         alCerrar: function () { chrome.storage.local.get(['lista', 'accion'], function (d) { pintar(d.lista, d.accion); }); }
       });
+      setTimeout(function () { if (b.parentNode) b.remove(); if (boton === b) boton = null; }, 200);
     });
     document.body.appendChild(boton);
+    void boton.offsetWidth; boton.dataset.oculto = 'false';   /* entra con una transición corta */
   }
   chrome.storage.local.get(['lista', 'accion'], function (d) { pintar(d.lista, d.accion); });
   chrome.storage.onChanged.addListener(function (c, area) {

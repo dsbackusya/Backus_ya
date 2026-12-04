@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta · Extensión de Tada</title>
+<style>
+:root{
+  --bg:#0e0e12;--surface:#16161b;--surface2:#1d1d24;--line:#2a2a33;--line2:#363641;
+  --text:#f2f2f5;--text2:#b9b9c6;--text3:#83838f;
+  --accent:#6d5ef0;--accent-soft:#b5a5fa;
+  --off:#e5484d;--off-soft:#ff8a9b;--on:#3fc58a;--on-soft:#7be0b2;--warn:#f2b04b;
+  --ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1);
+  --act:var(--off);--act-soft:var(--off-soft);
+}
+body[data-accion="on"]{--act:var(--on);--act-soft:var(--on-soft)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent-soft);outline-offset:2px}
+.tn{font-variant-numeric:tabular-nums}
+
+/* ── marco de la maqueta ── */
+.top{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px 24px;border-bottom:1px solid var(--line)}
+.top h1{margin:0;font-size:16px;font-weight:600}.top small{display:block;color:var(--text3);font-weight:400}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;padding:3px;border:1px solid var(--line2);border-radius:10px;background:var(--surface)}
+.seg button{padding:7px 12px;border-radius:7px;color:var(--text3);font-size:12.5px;transition:background-color 160ms var(--ease-out),color 160ms var(--ease-out),transform 140ms var(--ease-out)}
+.seg button:active{transform:scale(.96)}
+.seg button[aria-pressed=true]{background:var(--surface2);color:var(--text);box-shadow:0 0 0 1px var(--line2)}
+.ghost{padding:8px 12px;border:1px solid var(--line2);border-radius:10px;color:var(--text2);font-size:12.5px;transition:transform 140ms var(--ease-out),background-color 160ms var(--ease-out)}
+.ghost:active{transform:scale(.97)}
+.wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;padding:24px;align-items:start}
+@media (max-width:980px){.wrap{grid-template-columns:1fr}}
+h2{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)}
+
+/* ── «Actual» (réplica del panel de hoy) ── */
+.old{width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px;font:13px/1.4 system-ui,sans-serif;background:#141418;border:1px solid #6d5ef0;border-radius:14px;padding:14px}
+.old b{font-size:14px}.old .row{display:flex;gap:6px;flex-wrap:wrap}.old .b{border-radius:9px;padding:9px 12px;font:600 12px system-ui;background:#3a3a45;color:#fff}
+.old .l{background:#0c0c10;border-radius:9px;padding:6px 8px;color:#b9b9c6;font-size:12px;line-height:1.7}
+.old .p{background:#6d5ef0}.old .r{background:#d6454a}
+.notes{margin-top:18px;font-size:12.5px;color:var(--text2);display:grid;gap:8px}
+.notes li{margin-left:16px}
+
+/* ── escenario: página de Tada simulada ── */
+.stage{position:relative;min-height:640px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#f6f6f8;color:#222}
+body[data-fondo="oscuro"] .stage{background:#15151a;color:#ddd}
+.tada-h{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#fff;border-bottom:1px solid #e6e6ec;font-weight:700;letter-spacing:-.02em}
+body[data-fondo="oscuro"] .tada-h{background:#1b1b21;border-color:#2a2a33}
+.tada-h i{font-style:normal;font-weight:500;font-size:12px;color:#2a9d62;background:#e3f6ec;padding:5px 10px;border-radius:999px}
+.tada-b{padding:20px;display:grid;gap:8px}
+.tada-b .t{font-weight:600;margin-bottom:4px}
+.fila{display:grid;grid-template-columns:1fr 70px 110px;gap:12px;align-items:center;background:#fff;border:1px solid #ececf1;border-radius:10px;padding:12px 14px;font-size:13px}
+body[data-fondo="oscuro"] .fila{background:#1b1b21;border-color:#2a2a33}
+.fila .sw{width:34px;height:20px;border-radius:999px;background:#cfcfd8;position:relative}.fila .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.fila .sw.on{background:#2fbf71}.fila .sw.on::after{left:16px}
+
+/* ── botón flotante (propuesta) ── */
+.pill{position:absolute;right:18px;bottom:18px;z-index:5;display:flex;align-items:center;gap:10px;height:44px;padding:0 8px 0 14px;border-radius:999px;background:#17171d;color:var(--text);box-shadow:0 10px 28px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.06);
+  transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out),box-shadow 180ms var(--ease-out);transform-origin:bottom right}
+.pill[data-oculto=true]{opacity:0;transform:scale(.95) translateY(4px);pointer-events:none}
+.pill:active{transform:scale(.97)}
+.pill .ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--act) 22%,transparent);color:var(--act-soft);transition:background-color 200ms var(--ease-out),color 200ms var(--ease-out)}
+.pill .tx{font-weight:600;font-size:13px;white-space:nowrap}
+.pill .n{min-width:28px;height:28px;border-radius:999px;display:grid;place-items:center;background:var(--act);color:#fff;font-weight:700;font-size:12.5px;padding:0 8px}
+@media (hover:hover) and (pointer:fine){.pill:hover{box-shadow:0 14px 34px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.14)}}
+
+/* ── panel (propuesta) ── */
+.panel{position:absolute;right:18px;bottom:18px;z-index:6;width:min(420px,calc(100% - 36px));max-height:calc(100% - 36px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line2);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.5);color:var(--text);
+  transform-origin:bottom right;transition:opacity 220ms var(--ease-out),transform 220ms var(--ease-out)}
+.panel[data-abierto=false]{opacity:0;transform:translateY(10px) scale(.96);pointer-events:none;transition-duration:150ms}
+.ph{display:flex;align-items:center;gap:12px;padding:16px 16px 12px}
+.ph .chip{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--act) 18%,transparent);color:var(--act-soft);flex:none;transition:background-color 200ms var(--ease-out),color 200ms var(--ease-out)}
+.ph h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.01em}.ph p{margin:0;color:var(--text3);font-size:12px}
+.ph .x{margin-left:auto;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--text3);transition:transform 140ms var(--ease-out),background-color 160ms var(--ease-out)}
+.ph .x:active{transform:scale(.94)}
+@media (hover:hover) and (pointer:fine){.ph .x:hover{background:var(--surface2);color:var(--text)}}
+
+/* pasos: el botón peligroso se desbloquea con el recorrido */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 16px 12px}
+.st{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface2);color:var(--text3);font-size:12px;border:1px solid transparent;transition:background-color 200ms var(--ease-out),color 200ms var(--ease-out),border-color 200ms var(--ease-out)}
+.st .d{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:10.5px;font-weight:700;background:var(--line2);color:var(--text2);transition:background-color 200ms var(--ease-out)}
+.st[data-s=actual]{color:var(--text);border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--surface2))}
+.st[data-s=actual] .d{background:var(--accent);color:#fff}
+.st[data-s=hecho]{color:var(--text2)}.st[data-s=hecho] .d{background:var(--on);color:#06251a}
+
+.bar{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 8px;color:var(--text3);font-size:12px}
+.bar button{color:var(--accent-soft);font-size:12px;padding:6px 8px;border-radius:8px}
+.lista{overflow:auto;margin:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);max-height:210px;min-height:96px}
+.it{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);cursor:pointer;transition:background-color 160ms var(--ease-out)}
+.it:first-child{border-top:0}
+.it[data-e=corriendo]{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.it .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.it[data-e=hecho] .nm{color:var(--text2)}
+.cb{width:18px;height:18px;border-radius:6px;border:1.5px solid var(--line2);display:grid;place-items:center;color:transparent;transition:background-color 140ms var(--ease-out),border-color 140ms var(--ease-out)}
+.it[aria-checked=true] .cb{background:var(--accent);border-color:var(--accent);color:#fff}
+.est{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text3);white-space:nowrap}
+.est svg{flex:none}
+.est[data-k=hecho]{color:var(--on-soft)}.est[data-k=sim]{color:var(--warn)}.est[data-k=nf]{color:var(--off-soft)}
+.spin{animation:g 700ms linear infinite;color:var(--accent-soft)}@keyframes g{to{transform:rotate(360deg)}}
+
+.prog{margin:12px 16px 0}
+.prog .t{display:flex;justify-content:space-between;color:var(--text3);font-size:12px;margin-bottom:6px}
+.prog .r{height:4px;border-radius:999px;background:var(--line);overflow:hidden}
+.prog .r i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);background:var(--accent);transition:transform 260ms var(--ease-out)}
+
+.res{margin:12px 16px 0;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--on) 10%,var(--surface2));border:1px solid color-mix(in srgb,var(--on) 35%,transparent);display:none}
+.res[data-v=true]{display:block}
+.res b{display:flex;align-items:center;gap:8px;font-size:13px}
+.res .cs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.res .cs span{padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line2);font-size:11.5px;color:var(--text2)}
+.res small{display:block;margin-top:8px;color:var(--text3);font-size:11.5px}
+
+.pf{display:flex;gap:8px;padding:14px 16px 16px}
+.cta{position:relative;flex:1;height:44px;border-radius:12px;font-weight:600;font-size:13.5px;color:#fff;background:var(--accent);overflow:hidden;transition:transform 140ms var(--ease-out),background-color 200ms var(--ease-out),opacity 200ms var(--ease-out)}
+.cta:active{transform:scale(.98)}
+.cta[disabled]{opacity:.45;pointer-events:none}
+.cta.fuerte{background:color-mix(in srgb,var(--act) 28%,var(--surface2));color:var(--text);border:1px solid color-mix(in srgb,var(--act) 55%,transparent)}
+.cta .rel{position:absolute;inset:0;background:var(--act);clip-path:inset(0 100% 0 0);transition:clip-path 200ms var(--ease-out)}
+.cta.sosteniendo .rel{clip-path:inset(0 0 0 0);transition:clip-path 1200ms linear}
+.cta span{position:relative}
+.sec{height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);color:var(--text2);font-weight:500;font-size:13px;transition:transform 140ms var(--ease-out),opacity 200ms var(--ease-out)}
+.sec:active{transform:scale(.97)}.sec[hidden]{display:none}
+.ayuda{padding:0 16px 14px;margin-top:-6px;color:var(--text3);font-size:11.5px;text-align:center}
+@media (pointer:coarse){.ph .x,.bar button{min-width:44px;min-height:44px}.it{padding:12px}}
+@media (prefers-reduced-motion:reduce){.panel,.panel[data-abierto=false],.pill{transition:opacity 120ms linear;transform:none}.spin{animation-duration:1.6s}.cta.sosteniendo .rel{transition-duration:1200ms}.prog .r i{transition:none}}
+
+/* ── notas ── */
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}
+th,td{padding:9px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top;color:var(--text2)}th{color:var(--text3);font-weight:600}
+code{font:12px ui-monospace,Consolas,monospace;background:var(--surface2);padding:1px 6px;border-radius:6px;color:var(--text)}
+.sec-n{padding:0 24px 40px}
+</style>
+</head>
+<body data-accion="off" data-fondo="claro">
+
+<header class="top">
+  <h1>Extensión de Tada · maqueta de la interfaz<small>Botón flotante y panel «Desactivar / Activar en Tada»</small></h1>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Acción"><button type="button" data-a="off" aria-pressed="true">Desactivar</button><button type="button" data-a="on" aria-pressed="false">Activar</button></div>
+    <div class="seg" role="group" aria-label="Fondo"><button type="button" data-f="claro" aria-pressed="true">Tada claro</button><button type="button" data-f="oscuro" aria-pressed="false">Tada oscuro</button></div>
+    <button type="button" class="ghost" id="reiniciar">Reiniciar demo</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <section>
+    <h2>Hoy</h2>
+    <div class="old" aria-hidden="true">
+      <b>Desactivar en Tada ×</b>
+      <div style="color:#b9b9c6">Marca los códigos que quieres desactivar. Empieza con «Simular»: no cambia nada.</div>
+      <div class="row"><span class="b">Marcar todos</span><span class="b">Quitar todos</span></div>
+      <div class="l">☑ Cerveza Pilsen Callao Lata…<br>☑ Pack Berries Coronita…<br>☑ Cerveza Cusqueña Dorada…</div>
+      <div class="row"><span class="b">Simular</span><span class="b p">Desactivar 1 de prueba</span><span class="b r">Desactivar marcados</span><span class="b">Detener</span></div>
+      <div class="l">── Simulación ──<br>→ se apagaría · Cerveza Pilsen…<br>• ya estaba apagado · Pack Berries…</div>
+    </div>
+    <ul class="notes">
+      <li>Cuatro botones del mismo peso: el rojo está siempre a un clic.</li>
+      <li>El resultado es texto de consola; hay que leerlo línea por línea.</li>
+      <li>Aparece de golpe y se cierra de golpe.</li>
+      <li>Sin foco visible, sin versión táctil, sin estado vacío.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Propuesta · pruébala (clic en el botón violeta)</h2>
+    <div class="stage" id="stage">
+      <div class="tada-h"><span>Ta·Da</span><i>Tienda abierta</i></div>
+      <div class="tada-b">
+        <div class="t">Inventario General</div>
+        <div class="fila"><span>Cerveza Pilsen Callao Lata 355 ml pack x6</span><span>S/ 28.00</span><span class="sw on"></span></div>
+        <div class="fila"><span>Pack Berries Coronita 210 Ml 6 Und</span><span>S/ 59.90</span><span class="sw"></span></div>
+        <div class="fila"><span>Cerveza Cusqueña Dorada Lata 473 ml pack x6</span><span>S/ 31.50</span><span class="sw on"></span></div>
+        <div class="fila"><span>Cerveza Budweiser Botella Retornable 600 ml</span><span>S/ 7.00</span><span class="sw on"></span></div>
+        <div class="fila"><span>Vino Finca Rotondo Rose Malbec 750 ml</span><span>S/ 39.90</span><span class="sw on"></span></div>
+      </div>
+
+      <button type="button" class="pill" id="pill" data-oculto="false" aria-haspopup="dialog">
+        <span class="ic" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></span>
+        <span class="tx" id="pill-tx">Desactivar en Tada</span>
+        <span class="n tn" id="pill-n">6</span>
+      </button>
+
+      <div class="panel" id="panel" role="dialog" aria-modal="false" aria-labelledby="p-t" data-abierto="false">
+        <div class="ph">
+          <span class="chip" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" id="chip-svg"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></span>
+          <div><h3 id="p-t">Desactivar en Tada</h3><p>DS San Miguel · <span class="tn" id="p-n">6</span> códigos de la app</p></div>
+          <button type="button" class="x" id="cerrar" aria-label="Cerrar panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+
+        <div class="steps" id="steps" aria-label="Pasos"></div>
+
+        <div class="bar"><span class="tn" id="marcados"></span><span><button type="button" id="todos">Marcar todos</button><button type="button" id="ninguno">Quitar</button></span></div>
+        <div class="lista" id="lista" role="group" aria-label="Códigos"></div>
+
+        <div class="prog" id="prog" hidden><div class="t"><span class="tn" id="prog-t"></span><span class="tn" id="prog-p"></span></div><div class="r"><i id="prog-i"></i></div></div>
+
+        <div class="res" id="res" data-v="false" role="status">
+          <b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="res-t">Listo</span></b>
+          <div class="cs" id="res-c"></div>
+          <small>Resultado enviado a la app: los códigos se marcan solos.</small>
+        </div>
+
+        <div class="pf"><button type="button" class="sec" id="parar" hidden>Detener</button><button type="button" class="cta" id="cta"><i class="rel"></i><span id="cta-t">Simular</span></button></div>
+        <div class="ayuda" id="ayuda"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="sec-n">
+  <h2>Qué cambia y por qué</h2>
+  <table>
+    <thead><tr><th>Antes</th><th>Después</th><th>Por qué</th></tr></thead>
+    <tbody>
+      <tr><td>Botón violeta de texto suelto</td><td>Pastilla con icono, acción y contador. Verde para activar, rojo para desactivar</td><td>Se entiende qué hace y cuántos códigos lleva sin abrirlo. El color evita equivocar la acción</td></tr>
+      <tr><td>Panel aparece y desaparece de golpe</td><td>Entra en 220 ms con <code>ease-out</code> desde la esquina del botón; sale en 150 ms</td><td>Nace de donde se pulsó (origen del trigger); salir es más rápido que entrar</td></tr>
+      <tr><td>4 botones del mismo peso, «Desactivar marcados» siempre disponible</td><td>Un solo botón principal que cambia con el paso: Simular → Probar con 1 → Mantener para aplicar</td><td>El camino seguro es el camino obvio; lo irreversible queda al final</td></tr>
+      <tr><td>«Desactivar marcados» con un clic</td><td>Se aplica manteniendo pulsado 1,2 s (relleno <code>linear</code>); al soltar vuelve en 200 ms</td><td>Lento donde el usuario decide, rápido donde el sistema responde. También funciona con Enter o Espacio sostenidos</td></tr>
+      <tr><td>Resultado en un registro de texto</td><td>Cada código muestra su propio estado: pendiente, procesando, hecho, ya estaba, no encontrado</td><td>Se lee de un vistazo; el estado vive junto al nombre</td></tr>
+      <tr><td>Avance como «Procesando 3 de 6»</td><td>Barra con <code>transform: scaleX</code> y números tabulares</td><td>Solo <code>transform</code>: sin recalcular el diseño; los números no bailan</td></tr>
+      <tr><td>Sin resumen final</td><td>Tarjeta con conteos y confirmación de que el resultado volvió a la app</td><td>Cierra el ciclo y quita la duda de «¿se registró?»</td></tr>
+      <tr><td>Sin foco, sin versión táctil, movimiento fijo</td><td>Contorno de foco, objetivos de 44 px en táctil, fundido simple con <code>prefers-reduced-motion</code></td><td>Accesible por teclado y en pantallas táctiles</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+(function(){
+  var ITEMS=[
+    {n:'Cerveza Pilsen Callao Lata 355 ml pack x6',r:'hecho'},
+    {n:'Pack Berries Coronita 210 Ml 6 Und',r:'ya'},
+    {n:'Cerveza Cusqueña Dorada Lata 473 ml pack x6',r:'hecho'},
+    {n:'(1) Snacks Salados Tostitos Tortillas de Maíz 200 gr',r:'nf'},
+    {n:'Cerveza Budweiser Botella Retornable 600 ml',r:'hecho'},
+    {n:'Vino Finca Rotondo Rose Malbec 750 ml',r:'hecho'}
+  ];
+  var S,$=function(id){return document.getElementById(id);};
+  var IC={
+    pend:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" opacity=".4"/></svg>',
+    spin:'<svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9" /></svg>',
+    ok:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    sim:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    ya:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
+    nf:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  };
+  function nuevo(){ S={ abierto:false, paso:1, corriendo:false, parar:false, mar:ITEMS.map(function(){return true;}), est:ITEMS.map(function(){return 'pend';}) }; }
+  function V(){ return document.body.dataset.accion==='on'?'Activar':'Desactivar'; }
+  function nMar(){ return S.mar.filter(Boolean).length; }
+  function etiqueta(e){
+    var on=document.body.dataset.accion==='on';
+    return {pend:['pend','Pendiente'],corriendo:['spin','Procesando'],sim:['sim',on?'Se encendería':'Se apagaría'],hecho:['ok',on?'Encendido':'Apagado'],ya:['ya',on?'Ya estaba encendido':'Ya estaba apagado'],nf:['nf','No encontrado']}[e];
+  }
+  function pintar(){
+    var on=document.body.dataset.accion==='on', v=V();
+    $('pill-tx').textContent=v+' en Tada'; $('pill-n').textContent=nMar(); $('p-t').textContent=v+' en Tada'; $('p-n').textContent=ITEMS.length;
+    $('chip-svg').innerHTML=on?'<path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>':'<path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>';
+    $('marcados').textContent=nMar()+' de '+ITEMS.length+' marcados';
+    var pasos=['Simular','Probar con 1',v+' todos'];
+    $('steps').innerHTML=pasos.map(function(t,i){ var s=S.paso>i+1?'hecho':(S.paso===i+1?'actual':'pend'); return '<div class="st" data-s="'+s+'"><span class="d">'+(s==='hecho'?'✓':(i+1))+'</span><span>'+t+'</span></div>'; }).join('');
+    $('lista').innerHTML=ITEMS.map(function(it,i){ var e=etiqueta(S.est[i]); return '<div class="it" role="checkbox" tabindex="0" aria-checked="'+S.mar[i]+'" data-i="'+i+'" data-e="'+S.est[i]+'"><span class="cb"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="nm" title="'+it.n+'">'+it.n+'</span><span class="est" data-k="'+(S.est[i]==='nf'?'nf':S.est[i])+'">'+IC[e[0]]+e[1]+'</span></div>'; }).join('');
+    var cta=$('cta'), t=$('cta-t'), n=nMar();
+    cta.classList.toggle('fuerte',S.paso===3); cta.disabled=S.corriendo||n===0&&S.paso<4;
+    if(S.paso===1) t.textContent='Simular · no cambia nada';
+    else if(S.paso===2) t.textContent=v+' 1 de prueba';
+    else if(S.paso===3) t.textContent='Mantén para '+v.toLowerCase()+' '+Math.max(0,restantes())+' más';
+    else t.textContent='Cerrar';
+    $('ayuda').textContent=S.paso===1?'Primero se simula: Tada no cambia.':S.paso===2?'Se aplica a un solo código para comprobar.':S.paso===3?'Mantén pulsado 1 segundo para confirmar.':'';
+    $('parar').hidden=!S.corriendo;
+  }
+  function restantes(){ return ITEMS.filter(function(it,i){ return S.mar[i]&&it.r==='hecho'&&S.est[i]!=='hecho'; }).length; }
+  function pausa(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+  async function correr(modo,solo1){
+    if(S.corriendo) return; S.corriendo=true; S.parar=false; var idx=[]; ITEMS.forEach(function(it,i){ if(S.mar[i]&&!(modo==='aplicar'&&S.est[i]==='hecho')) idx.push(i); });
+    var hechos=0, total=idx.length; $('prog').hidden=false; $('res').dataset.v='false';
+    for(var k=0;k<idx.length;k++){
+      if(S.parar) break; var i=idx[k];
+      if(modo==='aplicar'&&solo1&&hechos>=1) break;
+      if(modo==='aplicar'&&ITEMS[i].r!=='hecho'&&S.est[i]==='hecho') continue;
+      S.est[i]='corriendo'; pintar(); $('prog-t').textContent='Procesando '+(k+1)+' de '+total; $('prog-p').textContent=Math.round(k/total*100)+'%'; $('prog-i').style.transform='scaleX('+(k/total)+')';
+      document.querySelector('.it[data-i="'+i+'"]').scrollIntoView({block:'nearest'});
+      await pausa(modo==='simular'?420:620);
+      var r=ITEMS[i].r;
+      S.est[i]= r==='hecho'?(modo==='simular'?'sim':'hecho'): r;
+      if(r==='hecho'&&modo==='aplicar') hechos++;
+      pintar(); $('prog-i').style.transform='scaleX('+((k+1)/total)+')'; $('prog-p').textContent=Math.round((k+1)/total*100)+'%';
+      if(modo==='aplicar'&&solo1&&hechos>=1) break;
+    }
+    S.corriendo=false;
+    if(modo==='simular') S.paso=2; else if(solo1) S.paso=3; else { S.paso=4; resumen(); }
+    $('prog').hidden=(S.paso===4)?true:false; pintar();
+  }
+  function resumen(){
+    var c={hecho:0,ya:0,nf:0}; S.est.forEach(function(e){ if(c[e]!==undefined) c[e]++; });
+    var on=document.body.dataset.accion==='on';
+    $('res-t').textContent='Listo · '+c.hecho+(on?(c.hecho===1?' código encendido':' códigos encendidos'):(c.hecho===1?' código apagado':' códigos apagados'));
+    $('res-c').innerHTML='<span>'+c.hecho+(on?' encendidos':' apagados')+'</span><span>'+c.ya+(on?' ya estaban encendidos':' ya estaban apagados')+'</span><span>'+c.nf+' no encontrado'+(c.nf===1?'':'s')+'</span>';
+    $('res').dataset.v='true';
+  }
+  function abrir(v){ S.abierto=v; $('panel').dataset.abierto=v; $('pill').dataset.oculto=v; if(v) setTimeout(function(){ $('cta').focus({preventScroll:true}); },60); else $('pill').focus({preventScroll:true}); }
+
+  /* mantener pulsado para el paso final */
+  var hold=null;
+  function inicioHold(){ if(S.paso!==3||S.corriendo||restantes()<1) return; var cta=$('cta'); cta.classList.add('sosteniendo'); hold=setTimeout(function(){ hold=null; cta.classList.remove('sosteniendo'); correr('aplicar',false); },1200); }
+  function finHold(){ if(hold){ clearTimeout(hold); hold=null; } $('cta').classList.remove('sosteniendo'); }
+  var cta=$('cta');
+  cta.addEventListener('pointerdown',function(e){ if(S.paso===3){ e.preventDefault(); inicioHold(); } });
+  ['pointerup','pointerleave','pointercancel','blur'].forEach(function(ev){ cta.addEventListener(ev,finHold); });
+  cta.addEventListener('keydown',function(e){ if((e.key===' '||e.key==='Enter')&&S.paso===3){ e.preventDefault(); if(!e.repeat) inicioHold(); } });
+  cta.addEventListener('keyup',function(e){ if(e.key===' '||e.key==='Enter') finHold(); });
+  cta.addEventListener('click',function(){
+    if(S.corriendo) return;
+    if(S.paso===1) correr('simular'); else if(S.paso===2) correr('aplicar',true); else if(S.paso===4) abrir(false);
+  });
+  $('parar').addEventListener('click',function(){ S.parar=true; });
+
+  $('pill').addEventListener('click',function(){ abrir(true); });
+  $('cerrar').addEventListener('click',function(){ abrir(false); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&S.abierto) abrir(false); });
+  $('lista').addEventListener('click',function(e){ var it=e.target.closest('.it'); if(!it||S.corriendo) return; var i=+it.dataset.i; S.mar[i]=!S.mar[i]; pintar(); });
+  $('lista').addEventListener('keydown',function(e){ if((e.key===' '||e.key==='Enter')&&e.target.classList.contains('it')){ e.preventDefault(); var i=+e.target.dataset.i; if(!S.corriendo){ S.mar[i]=!S.mar[i]; pintar(); document.querySelector('.it[data-i="'+i+'"]').focus(); } } });
+  $('todos').addEventListener('click',function(){ if(S.corriendo) return; S.mar=S.mar.map(function(){return true;}); pintar(); });
+  $('ninguno').addEventListener('click',function(){ if(S.corriendo) return; S.mar=S.mar.map(function(){return false;}); pintar(); });
+
+  document.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){ document.body.dataset.accion=b.dataset.a; document.querySelectorAll('[data-a]').forEach(function(x){ x.setAttribute('aria-pressed',x===b); }); var ab=S.abierto; nuevo(); S.abierto=ab; $('res').dataset.v='false'; $('prog').hidden=true; pintar(); }); });
+  document.querySelectorAll('[data-f]').forEach(function(b){ b.addEventListener('click',function(){ document.body.dataset.fondo=b.dataset.f; document.querySelectorAll('[data-f]').forEach(function(x){ x.setAttribute('aria-pressed',x===b); }); }); });
+  $('reiniciar').addEventListener('click',function(){ nuevo(); $('res').dataset.v='false'; $('prog').hidden=true; abrir(false); pintar(); });
+
+  nuevo(); pintar();
+})();
+</script>
+</body>
+</html>
