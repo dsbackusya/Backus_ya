@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, alarmas:[], sonido:true, cfg:{ sonido:true, voz:true, notif:false, insistir:true, previo:true }, hist:[], umbralU:{}, modo:{}, modoSku:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, alarmas:[], sonido:true, cfg:{ sonido:true, voz:true, notif:false, insistir:true, previo:true, vozNombre:'', vozVel:1 }, hist:[], umbralU:{}, modo:{}, modoSku:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -710,7 +710,8 @@ function _actSuena(tipo){
 /* configuración de la alarma (se guarda en este navegador, por sede) */
 function _actCfgCargar(){
   var c=_actLeer('alarma',null)||{}; var viejo=_actLeer('sonido',true)!==false;
-  ACT.cfg={ sonido:c.sonido!==undefined?!!c.sonido:viejo, voz:c.voz!==false, notif:!!c.notif&&typeof Notification!=='undefined'&&Notification.permission==='granted', insistir:c.insistir!==false, previo:c.previo!==false };
+  ACT.cfg={ sonido:c.sonido!==undefined?!!c.sonido:viejo, voz:c.voz!==false, notif:!!c.notif&&typeof Notification!=='undefined'&&Notification.permission==='granted', insistir:c.insistir!==false, previo:c.previo!==false, vozNombre:c.vozNombre||'', vozVel:Math.min(1.3,Math.max(.8,Number(c.vozVel)||1)) };
+  try{ if(window.speechSynthesis&&!ACT._vv){ ACT._vv=true; window.speechSynthesis.onvoiceschanged=function(){ _actVozUi(); }; } }catch(e){}
   ACT.sonido=ACT.cfg.sonido; ACT.hist=_actLeer('hist',[])||[];
 }
 function _actAlmTxt(){ return 'Alarma · '+(ACT.cfg.sonido?'con sonido':'sin sonido'); }
@@ -719,9 +720,11 @@ function _actAlmPanel(){
   var f=ACT.cfg;
   return '<div class="act-pop act-alm'+(ACT.almPop?' on':'')+'" id="act-alm" role="dialog" aria-label="Alarma de sin stock" onclick="event.stopPropagation()">'+
     ACT_ALM_OPC.map(function(o){ return '<div class="act-al-r"><div><b>'+o[1]+'</b><small>'+o[2]+'</small></div><button type="button" class="act-sw" data-k="'+o[0]+'" role="switch" aria-checked="'+(f[o[0]]?'true':'false')+'" aria-label="'+o[1]+'" onclick="actCfg(\''+o[0]+'\')"></button></div>'; }).join('')+
+    '<div class="act-voz"><div class="act-voz-h"><b>Tono de la voz</b><small id="act-voz-n"></small></div><select class="inp filter-select" id="act-voz" aria-label="Voz" onchange="actVozSel(this.value)"></select>'+
+      '<label class="act-voz-v">Velocidad <input type="range" id="act-voz-v" min="0.8" max="1.3" step="0.05" value="'+ACT.cfg.vozVel+'" aria-label="Velocidad de la voz" oninput="actVozVel(this.value)"><output id="act-voz-vo">'+ACT.cfg.vozVel.toFixed(2)+'×</output></label></div>'+
     '<div class="act-pop-f"><button type="button" class="btn btn-ghost btn-sm" onclick="actHist()">Historial</button><button type="button" class="btn btn-primary btn-sm" onclick="actAlmProbar()">Probar alarma</button></div></div>';
 }
-function actAlmPop(e){ e.stopPropagation(); _actCerrarMenus(); if(ACT.pop) actPopCerrar(); ACT.almPop=!ACT.almPop; var p=document.getElementById('act-alm'), b=document.getElementById('act-snd'); if(p) p.classList.toggle('on',ACT.almPop); if(b) b.setAttribute('aria-expanded',ACT.almPop?'true':'false'); }
+function actAlmPop(e){ e.stopPropagation(); _actCerrarMenus(); if(ACT.pop) actPopCerrar(); ACT.almPop=!ACT.almPop; if(ACT.almPop) _actVozUi(); var p=document.getElementById('act-alm'), b=document.getElementById('act-snd'); if(p) p.classList.toggle('on',ACT.almPop); if(b) b.setAttribute('aria-expanded',ACT.almPop?'true':'false'); }
 function actAlmCerrar(){ ACT.almPop=false; var p=document.getElementById('act-alm'), b=document.getElementById('act-snd'); if(p) p.classList.remove('on'); if(b) b.setAttribute('aria-expanded','false'); }
 function _actCfgUi(){
   Array.prototype.forEach.call(document.querySelectorAll('#act-alm .act-sw'),function(b){ b.setAttribute('aria-checked',ACT.cfg[b.getAttribute('data-k')]?'true':'false'); });
@@ -737,14 +740,40 @@ function actCfg(k){
     return;
   }
   ACT.cfg[k]=on; if(k==='sonido') ACT.sonido=on; _actGuardar('alarma',ACT.cfg); _actCfgUi();
-  if(k==='sonido'&&on) _actSuena(); if(k==='voz'&&on) _actHabla('Voz activada'); if(k==='insistir') _actRepetirSync();
+  if(k==='sonido'&&on) _actSuena(); if(k==='voz'&&on) _actHabla('Voz activada',true); if(k==='insistir') _actRepetirSync();
 }
-function actAlmProbar(){ _actSuena(); _actHabla('Prueba de alarma. Sin stock: producto de ejemplo'); _actNotificar('Prueba de alarma','Así se verá una alarma de sin stock.','prueba'); }
+function actAlmProbar(){ _actSuena(); _actHabla(_actFraseVoz([{ n:'PILSEN CALLAO 630ML RT 12X1', cods:3 }]),true); _actNotificar('Prueba de alarma','Así se verá una alarma de sin stock.','prueba'); }
 
 /* voz, notificación del sistema, título y icono de la pestaña */
-function _actHabla(txt){
-  if(!ACT.cfg.voz||!window.speechSynthesis||!window.SpeechSynthesisUtterance) return;
-  try{ var u=new SpeechSynthesisUtterance(txt); u.lang='es-PE'; u.rate=1; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); }catch(e){}
+/* voces del navegador en español; se elige sola la más natural (las «Natural» de Edge y las de Google suenan mucho mejor que las básicas) */
+function _actVoces(){ var v=[]; try{ v=window.speechSynthesis.getVoices()||[]; }catch(e){} return v.filter(function(x){ return /^es/i.test(x.lang); }); }
+function _actVozPts(v){ var n=v.name+' '+v.lang, p=0; if(/natural/i.test(n)) p+=50; if(/online/i.test(n)) p+=20; if(/google/i.test(n)) p+=10; if(/es[-_](PE|MX|US|419|CO|AR|CL)/i.test(v.lang)) p+=5; else if(/es[-_]ES/i.test(v.lang)) p+=3; return p; }
+function _actVozAuto(vs){ return vs.slice().sort(function(a,b){ return _actVozPts(b)-_actVozPts(a); })[0]||null; }
+function _actVozElegida(){ var vs=_actVoces(), v=null; if(ACT.cfg.vozNombre) v=vs.filter(function(x){ return x.name===ACT.cfg.vozNombre; })[0]; return v||_actVozAuto(vs); }
+function _actVozUi(){
+  var sel=document.getElementById('act-voz'); if(!sel) return;
+  var vs=_actVoces().sort(function(a,b){ return _actVozPts(b)-_actVozPts(a); }), au=_actVozAuto(vs);
+  sel.innerHTML='<option value="">Automática'+(au?' · '+esc(au.name.replace(/^Microsoft\s+/,''))+'':'')+'</option>'+vs.map(function(v){ return '<option value="'+esc(v.name)+'"'+(v.name===ACT.cfg.vozNombre?' selected':'')+'>'+esc(v.name.replace(/^Microsoft\s+/,''))+' · '+esc(v.lang)+(/natural/i.test(v.name)?' · natural':'')+'</option>'; }).join('');
+  var n=document.getElementById('act-voz-n'), el=_actVozElegida();
+  if(n) n.textContent=!vs.length?'Este navegador no tiene voces en español':(el&&/natural/i.test(el.name)?'Voz natural':'Voz básica: en Edge suenan mejor las «Natural»');
+}
+function actVozSel(v){ ACT.cfg.vozNombre=v; _actGuardar('alarma',ACT.cfg); _actVozUi(); _actHabla('Sin stock: pilsen callao seiscientos treinta mililitros'); }
+function actVozVel(v){ ACT.cfg.vozVel=Math.min(1.3,Math.max(.8,Number(v)||1)); _actGuardar('alarma',ACT.cfg); var o=document.getElementById('act-voz-vo'); if(o) o.textContent=ACT.cfg.vozVel.toFixed(2)+'×'; clearTimeout(ACT._vvT); ACT._vvT=setTimeout(function(){ _actHabla('Sin stock: pilsen callao seiscientos treinta mililitros'); },350); }
+function _actHabla(txt,forzar){
+  if((!ACT.cfg.voz&&!forzar)||!window.speechSynthesis||!window.SpeechSynthesisUtterance) return;
+  try{
+    var u=new SpeechSynthesisUtterance(txt), v=_actVozElegida();
+    if(v){ u.voice=v; u.lang=v.lang; } else u.lang='es-PE';
+    u.rate=ACT.cfg.vozVel||1; u.pitch=1; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+/* el nombre del producto tal como se dice: sin mayúsculas ni siglas («ML», «RT», «12X1»…) para que suene como una persona */
+function _actNombreVoz(n){
+  var t=' '+String(n||'').toLowerCase().replace(/[()\[\]\/*]/g,' ')+' ';
+  t=t.replace(/(\d+)\s*px\s*\d+/g,' pack de $1 ').replace(/(\d+)\s*x\s*\d+/g,' pack de $1 ')
+     .replace(/(\d+)\s*ml\b/g,'$1 mililitros').replace(/(\d+(?:[.,]\d+)?)\s*(?:lt|lts|l)\b/g,'$1 litros').replace(/(\d+)\s*gr?\b/g,'$1 gramos')
+     .replace(/\bund\b/g,'unidades').replace(/\brt\b/g,'retornable').replace(/\bnr\b/g,'no retornable').replace(/\bal\b/g,'lata').replace(/\bcp\b/g,'caja');
+  return t.replace(/[.\-–]+(?=\s|$)/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
 }
 function _actNotificar(titulo,cuerpo,tag){
   if(!ACT.cfg.notif||typeof Notification==='undefined'||Notification.permission!=='granted') return;
@@ -780,7 +809,11 @@ function _actRepetirSync(){
   },60000);
   if(!hay&&ACT._repT){ clearInterval(ACT._repT); ACT._repT=null; }
 }
-function _actFraseVoz(l){ return 'Sin stock: '+l.slice(0,2).map(function(a){ return String(a.n).replace(/\s+/g,' ').slice(0,70); }).join(', ')+(l.length>2?' y '+(l.length-2)+' más':''); }
+function _actFraseVoz(l){
+  var nom=function(x){ return _actNombreVoz(x.n); };
+  if(l.length===1){ var x=l[0]; return 'Atención. Sin stock: '+nom(x)+'.'+(x.cods?' '+(x.cods===1?'Hay un código por apagar.':'Hay '+x.cods+' códigos por apagar.'):''); }
+  return 'Atención. Sin stock en '+l.length+' productos: '+(l.length===2?l.map(nom).join(' y '):l.slice(0,2).map(nom).join(', ')+', y '+(l.length-2)+' más')+'.';
+}
 
 /* historial de alarmas (últimas 60, por sede) */
 function _actHistAdd(a){
@@ -819,7 +852,7 @@ function _actAlarmas(antes){
   todas.forEach(function(a){ ACT.alarmas=ACT.alarmas.filter(function(x){ return x.sku!==a.sku; }); ACT.alarmas.unshift(a); _actHistAdd(a); });
   ACT.alarmas.sort(function(a,b){ return (a.tipo==='sin'?0:1)-(b.tipo==='sin'?0:1); });
   if(sin.length){ _actSuena(); _actHabla(_actFraseVoz(sin)); _actNotificar('Sin stock · '+sin.length+(sin.length===1?' producto':' productos'),sin.slice(0,3).map(function(a){ return a.n; }).join(', '),'sin'); }
-  else { _actSuena('bajo'); _actHabla('Stock bajo: '+String(bajo[0].n).slice(0,70)); _actNotificar('Stock bajo · '+bajo.length+(bajo.length===1?' producto':' productos'),bajo.slice(0,3).map(function(a){ return a.n; }).join(', '),'bajo'); }
+  else { _actSuena('bajo'); _actHabla('Stock bajo: '+_actNombreVoz(bajo[0].n)+(bajo.length>1?', y '+(bajo.length-1)+' más.':'.')); _actNotificar('Stock bajo · '+bajo.length+(bajo.length===1?' producto':' productos'),bajo.slice(0,3).map(function(a){ return a.n; }).join(', '),'bajo'); }
   _actPendSync();
   if(!_actEnPag()) _actGalMostrar();
 }
