@@ -760,13 +760,48 @@ function _actHabla(partes,forzar){
     });
   }catch(e){}
 }
-/* el nombre del producto tal como se dice: sin mayúsculas ni siglas («ML», «RT», «12X1»…) para que suene como una persona */
+/* ── cómo se dice el nombre de un producto ──
+   Marcas en inglés y otros idiomas se escriben como suenan en español; las medidas y los números pasan a palabras. */
+var ACT_PRON={
+  /* cervezas y gaseosas */ pilsen:'pílsen', cusq:'cusqueña', cuqueña:'cusqueña', crital:'cristal', coronita:'coronita', budweiser:'bódwaiser', michelob:'míkelob', heineken:'jáineken', stella:'estela', artois:'artuá', leffe:'lef', sprite:'esprait', schweppes:'esuépes', fanta:'fanta', evervess:'éverves', pepsi:'pépsi', gatorade:'gatoréid', powerade:'paueréid', frugos:'frúgos', guaraná:'guaraná', ginger:'yínyer', ale:'eil', tonic:'tónic', club:'klab', soda:'soda', ice:'áis', zero:'cero', light:'láit',
+  /* energizantes y rtd */ four:'for', loko:'loko', red:'red', bull:'bul', monster:'mónster', mike:'maik', mikes:'maiks', "mike's":'maiks', hard:'jard', lemonad:'limoneid', lemonade:'limoneid', maniak:'maniak', crazy:'créisi', wild:'uaild', fresh:'fresh', large:'larch', blue:'blu', black:'blak', green:'grin', pink:'pink', purple:'pérpol', ruby:'rubi', rose:'rosé', blonde:'blond', white:'uait', gold:'gold', golden:'gólden', big:'big', chill:'chil', cool:'kul', hot:'jot', sour:'sáuer', fruit:'fruta', twist:'tuist', apple:'ápol', passion:'pásion', strawberry:'estróberi', raspberry:'rásberi', blueberry:'blubéri', berries:'béris', watermelon:'uatermelón', citrus:'sítrus', cherry:'chéri', crush:'crash', cranberry:'cranbéri', crawberry:'cranbéri', tropical:'tropical', tamarind:'támarind', honey:'jani', spicy:'espáisi', peanut:'pínat', corn:'corn', pop:'pop', bbq:'barbacoa', snax:'esnacs', snack:'esnac', chips:'chips', cheetos:'chítos', lays:'léis', doritos:'doritos', picaras:'pícaras', halls:'jols', trident:'tráident', 'm&m’s':'eme y emes', "m&m's":'eme y emes', mule:'miul', mojito:'mojíto', spritz:'espritz', sex:'seks', beach:'bich', on:'on', the:'de', by:'bai', twist:'tuist', times:'taims', music:'miusic', yape:'yape', special:'espéshal', something:'sámzing', spirit:'espírit', wood:'uud', triple:'tríple', royale:'royal', milk:'milk', flying:'fláing', fish:'fish', fridge:'frich', shaker:'shéiker', mark:'mark', marketing:'márketing',
+  /* licores */ russkaya:'ruskaya', smirnoff:'esmirnof', absolut:'ábsolut', vodka:'vodka', wasska:'uaska', gin:'yin', tanqueray:'tánkerei', beefeater:'bifíter', bombay:'bombéi', sapphire:'safáir', hendricks:'jéndriks', london:'lóndon', dry:'drai', jagermeister:'yégermáister', aperol:'aperol', johnnie:'yoni', walker:'uóker', jack:'yak', daniels:'dániels', old:'old', parr:'par', chivas:'chívas', regal:'rigal', label:'léibel', grants:'grans', ballantines:'balantains', bacardi:'bakardí', captain:'káptin', morgan:'mórgan', havana:'habana', cuervo:'cuervo', zacapa:'sacapá', botran:'botrán', whisky:'güisqui', whiskey:'güisqui', tequila:'tequila', jose:'josé', "bailey's":'béilis', baileys:'béilis', cinzano:'chinsano', riccadonna:'ricadona', asti:'asti', prosseco:'proseco', prosecco:'proseco', moscato:'moscato', primadonna:'primadona', rioja:'rioja', verdejo:'verdejo', tempranillo:'tempranillo', cabernet:'cabernét', sauvignon:'sovinión', sauvig:'sovinión', 'sauv.':'sovinión', merlot:'merló', syrah:'sirá', malbec:'malbec', blanc:'blan', sevilla:'sevilla', navarro:'navarro', correas:'correas', casillero:'casillero', diablo:'diablo', rueda:'rueda', trapiche:'trapiche', broquel:'broquel', riscal:'riscal', marques:'márques', estancia:'estáncia', mendoza:'mendoza', santiago:'santiago', queirolo:'keirolo', tabernero:'tabernero', intipalka:'intipalka', borgoña:'borgoña', mosto:'mosto', vat:'vat', yo:'años', hoso:'', ra:'', sg:'', cg:'', asa:'',
+  /* otros */ lucky:'láki', strike:'estráik', marlboro:'marlboro', cajetilla:'cajetilla', mascar:'mascar', embolsado:'embolsado', picaras:'pícaras', extremas:'extremas', tada:'tada', casa:'casa', lan:'lan', ki:'ki', kaufmann:'káufman', garcia:'garcía', jarabe:'jarabe', eucalipto:'eucalipto', 'fuerte-lyptus':'fuerte eucalipto', 'quebranta+ginger':'quebranta yínyer', vegapink:'vega pink', viino:'vino', vina:'viña', viña:'viña', pina:'piña', colada:'colada', sandia:'sandía', pet:'pet', rtd:'erre te de', bot:'botella', unn:'unidades', und:'unidades', ret:'retornable', rt:'retornable', nr:'no retornable', nrb:'no retornable', al:'lata', lta:'lata', cp:'caja', pq:'pack', plg:'pulgadas', lts:'litros', lt:'litros', lt:'litros', kg:'kilos', gr:'gramos', g:'gramos', ml:'mililitros', cl:'centilitros', bl:'bolsa', onzas:'onzas'
+};
+var ACT_PRON_N={0:'cero',1:'uno',2:'dos',3:'tres',4:'cuatro',5:'cinco',6:'seis',7:'siete',8:'ocho',9:'nueve',10:'diez',11:'once',12:'doce',13:'trece',14:'catorce',15:'quince',16:'dieciséis',17:'diecisiete',18:'dieciocho',19:'diecinueve',20:'veinte',21:'veintiuno',22:'veintidós',23:'veintitrés',24:'veinticuatro',25:'veinticinco',26:'veintiséis',27:'veintisiete',28:'veintiocho',29:'veintinueve'};
+function _actNumPal(n){
+  if(ACT_PRON_N[n]!==undefined) return ACT_PRON_N[n];
+  var D=['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'], C=['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+  if(n<100) return D[Math.floor(n/10)]+(n%10?' y '+ACT_PRON_N[n%10]:'');
+  if(n===100) return 'cien';
+  if(n<1000) return C[Math.floor(n/100)]+(n%100?' '+_actNumPal(n%100):'');
+  if(n<1000000){ var m=Math.floor(n/1000); return (m===1?'mil':_actNumPal(m)+' mil')+(n%1000?' '+_actNumPal(n%1000):''); }
+  return String(n);
+}
 function _actNombreVoz(n){
-  var t=' '+String(n||'').toLowerCase().replace(/[()\[\]\/*]/g,' ')+' ';
-  t=t.replace(/(\d+)\s*px\s*\d+/g,' pack de $1 ').replace(/(\d+)\s*x\s*\d+/g,' pack de $1 ')
-     .replace(/(\d+)\s*ml\b/g,'$1 mililitros').replace(/(\d+(?:[.,]\d+)?)\s*(?:lt|lts|l)\b/g,'$1 litros').replace(/(\d+)\s*gr?\b/g,'$1 gramos')
-     .replace(/\bund\b/g,'unidades').replace(/\brt\b/g,'retornable').replace(/\bnr\b/g,'no retornable').replace(/\bal\b/g,'lata').replace(/\bcp\b/g,'caja');
-  return t.replace(/[.\-–]+(?=\s|$)/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
+  var t=' '+String(n||'').toLowerCase().replace(/[’`]/g,"'").replace(/[()\[\]\/*;:]/g,' ').replace(/,/g,' ')+' ';
+  /* presentaciones: 12x1, 6px1, x6, 24p → «pack de N»; 1x1 no se dice */
+  t=t.replace(/([a-záéíóúñ])(\d)/g,'$1 $2');   /* «AFRUTADO750ML» → «AFRUTADO 750ML» */
+  t=t.replace(/\b1\s*x\s*1\b/g,' ').replace(/\bx\s*1\b/g,' ').replace(/(\d+)\s*cp\b/g,' caja de $1 ').replace(/(\d+)\s*px\s*\d+/g,' pack de $1 ').replace(/(\d+)\s*x\s*\d+(?!\s*ml)/g,' pack de $1 ').replace(/(\d+)\s*p\b(?!\s*x)/g,' pack de $1 ')
+     .replace(/\bx\s*(\d+)\s*(?:und|unid\w*)?\b/g,function(m,k){ return +k<=48?' pack de '+k+' ':' '+k+' '; }).replace(/\b(\d+)\s*und\b/g,' pack de $1 ');
+  /* medidas */
+  t=t.replace(/\b1[.,]5\s*(?:lts?|l|litros?)\b/g,' litro y medio ').replace(/\b1[.,]5\s*kg\b/g,' kilo y medio ')
+     .replace(/(\d+(?:[.,]\d+)?)\s*(?:lts?|l|litros?)\b/g,'$1 litros').replace(/(\d+(?:[.,]\d+)?)\s*kg\b/g,'$1 kilos').replace(/(\d+(?:[.,]\d+)?)\s*(?:gr|g)\b/g,'$1 gramos')
+     .replace(/(\d+)\s*ml\b/g,'$1 mililitros').replace(/(\d+)\s*yo\b/g,'$1 años').replace(/\b1\s*litro\b/g,' un litro');
+  /* palabras y siglas */
+  t=t.split(/\s+/).map(function(w){
+    var k=w.replace(/[.\-–]+$/,''); if(!k) return '';
+    if(Object.prototype.hasOwnProperty.call(ACT_PRON,k)) return ACT_PRON[k];
+    return k;
+  }).join(' ');
+  /* números a palabras (decimales: «dos punto veinticinco») */
+  t=t.replace(/\d+(?:[.,]\d+)?/g,function(m){
+    var pt=m.split(/[.,]/), e=_actNumPal(+pt[0]);
+    if(pt[1]!==undefined) e+=' punto '+(/^0/.test(pt[1])?pt[1].split('').map(function(d){ return ACT_PRON_N[+d]; }).join(' '):_actNumPal(+pt[1]));
+    return e;
+  });
+  t=t.replace(/\buno (?=litros?|packs?|kilos?|gramos?|mililitros?|años?)/g,'un ').replace(/\bun litros\b/g,'un litro').replace(/\bpack de un\b/g,' ').replace(/\bpack pack de\b/g,'pack de').replace(/\bpack de pack de\b/g,'pack de').replace(/\s-\w\b/g,' ').replace(/(^|\s)(\S+) \2(?=\s|$)/g,'$1$2');
+  return t.replace(/[.\-–+&]+(?=\s|$)/g,' ').replace(/\s+/g,' ').trim().slice(0,90);
 }
 function _actNotificar(titulo,cuerpo,tag){
   if(!ACT.cfg.notif||typeof Notification==='undefined'||Notification.permission!=='granted') return;
