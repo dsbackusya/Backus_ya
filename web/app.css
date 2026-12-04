@@ -5331,3 +5331,4 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .act-mot{display:grid;gap:6px}.act-mot label{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--border2);border-radius:10px;cursor:pointer;color:var(--text);transition:background-color 160ms cubic-bezier(.23,1,.32,1),border-color 160ms cubic-bezier(.23,1,.32,1)}
 .act-mot label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}.act-mot input[type=radio]{accent-color:var(--accent)}.act-mot .inp{margin-top:2px}
 @media (prefers-reduced-motion:reduce){.act-mot label{transition:none}}
+.act-fo.on{border-color:color-mix(in srgb,#5AD19A 55%,transparent);background:color-mix(in srgb,#5AD19A 12%,transparent);color:#5AD19A}

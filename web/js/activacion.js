@@ -108,8 +108,8 @@ function _actEvaluar(row){
     c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.modo=_actModo(c.cat,c.sku); c.propio=ACT.minSku[c.sku]!==undefined; c.need=c.propio?ACT.minSku[c.sku]:_actNeed(c.cat,c.modo); c.cant=c.modo==='u'?c.units:c.packs; var fr=ACT.frio[c.sku]; c.frio=!!(fr&&fr.solo); c.sinFrio=c.frio&&!fr.helado; c.ok=!c.sinFrio&&c.cant>=c.need&&c.units>=(c.factor||1);
     if(!c.ok) falta.push(c);
   });
-  var forz=ACT.forzar[_actNorm(row.d)]||null, ok=!forz&&!falta.length, on=row.on===true, accion;
-  if(forz) accion=(row.on===null||row.on===undefined)?'falta':(on?'apagar':'ok_off');   /* apagado manual: nunca se propone encender */
+  var forz=ACT.forzar[_actNorm(row.d)]||null, fon=!!forz&&forz.a==='on', ok=forz?fon:!falta.length, on=row.on===true, accion;
+  if(forz) accion=(row.on===null||row.on===undefined)?(fon?'hay':'falta'):(fon?(on?'ok_on':'encender'):(on?'apagar':'ok_off'));   /* manual: manda sobre el stock */
   else if(sin>0) accion='revisar';
   else if(row.on===null||row.on===undefined) accion=ok?'hay':'falta';   // la tienda aún no subió el estado de Tada
   else if(ok) accion=on?'ok_on':'encender'; else accion=on?'apagar':'ok_off';
@@ -331,7 +331,7 @@ function actCats(){
   if(b) b.setAttribute('aria-expanded',ACT.catAbierto?'true':'false'); if(c) c.classList.toggle('on',ACT.catAbierto);
 }
 function _actRiel(x){ var a=x.v.accion; if(x.r.id!==undefined&&ACT.recien[x.r.id]) return 'ok'; if(a==='apagar'||a==='falta') return 'no'; if(a==='encender'||a==='hay') return 'si'; if(a==='revisar') return 'rv'; return 'nd'; }
-function _actForzHtml(x){ return x.v.forz?'<span class="act-fo" title="Apagado por ti'+(x.v.forz.u?' ('+esc(x.v.forz.u)+')':'')+'. Mientras esté así nunca se propone encenderlo.">Apagado manual · '+esc(x.v.forz.m)+'</span>':''; }
+function _actForzHtml(x){ var f=x.v.forz; if(!f) return ''; var on=f.a==='on'; return '<span class="act-fo'+(on?' on':'')+'" title="'+(on?'Encendido':'Apagado')+' por ti'+(f.u?' ('+esc(f.u)+')':'')+'. Manda sobre el stock hasta que lo quites.">'+(on?'Encendido':'Apagado')+' manual · '+esc(f.m)+'</span>'; }
 function _actPillHtml(x){ var n=x.r.on===null||x.r.on===undefined; return '<span class="act-on '+(n?'nd':x.r.on?'si':'no')+'">'+(n?'Sin dato':x.r.on?'Activo en Tada':'Apagado en Tada')+'</span>'; }
 function _actElegible(x){ return x.r.id!==undefined&&!ACT.recien[x.r.id]&&(ACT.filtro==='obs'?!!x.r.obs:!x.r.obs); }
 /* «Marcar como apagados/encendidos» solo en esas dos pestañas y para códigos con esa propuesta */
@@ -346,7 +346,7 @@ function _actAccionHtml(x){
   else h='<span class="act-a '+a[1]+'">'+a[0]+'</span>'+hecho;
   var i=ACT.ev.indexOf(x), k=id!==undefined?id:'i'+i;
   return h+'<div class="act-mw"><button type="button" class="act-ico" aria-label="Más acciones" aria-haspopup="menu" onclick="actMenu(event,\''+k+'\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>'+
-    '<div class="act-menu" id="act-mn-'+k+'" role="menu" onclick="event.stopPropagation()"><button type="button" role="menuitem" onclick="actEditar('+i+')">Editar componentes</button>'+(x.v.forz?'<button type="button" role="menuitem" onclick="actForzarQuitar('+i+')">Quitar apagado manual</button>':'<button type="button" role="menuitem" onclick="actForzar('+i+')">Apagar por un motivo…</button>')+(id!==undefined?'<button type="button" role="menuitem" class="dg" onclick="actObsoleto('+id+',true)">Marcar obsoleto</button>':'')+'</div></div>';
+    '<div class="act-menu" id="act-mn-'+k+'" role="menu" onclick="event.stopPropagation()"><button type="button" role="menuitem" onclick="actEditar('+i+')">Editar componentes</button>'+(x.v.forz?'<button type="button" role="menuitem" onclick="actForzarQuitar('+i+')">Quitar '+(x.v.forz.a==='on'?'encendido':'apagado')+' manual</button>':'')+(!x.v.forz||x.v.forz.a==='on'?'<button type="button" role="menuitem" onclick="actForzar('+i+',\'off\')">Apagar por un motivo…</button>':'')+(!x.v.forz||x.v.forz.a!=='on'?'<button type="button" role="menuitem" onclick="actForzar('+i+',\'on\')">Encender por un motivo…</button>':'')+(id!==undefined?'<button type="button" role="menuitem" class="dg" onclick="actObsoleto('+id+',true)">Marcar obsoleto</button>':'')+'</div></div>';
 }
 function _actFilaObsHtml(x){
   var id=x.r.id;
@@ -407,7 +407,7 @@ function _actLista(){
     _actFiltrosCM()+
     ((ACT.filtro==='apagar'&&c.apagar>0)||(ACT.filtro==='encender'&&c.encender>0)?'<button type="button" class="btn btn-primary act-tadab" id="act-tadab" onclick="actTadaAbrir()">'+_actTadaBtnTxt()+'</button>':'')+
     '<span class="act-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
-    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-o" onclick="actObsoletoSel()"></button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-f" onclick="actForzarSel()">Apagar por un motivo</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-t" onclick="actTadaAbrir()">Desactivar en Tada</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
+    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-o" onclick="actObsoletoSel()"></button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-f" onclick="actForzarSel(\'off\')">Apagar por un motivo</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-e" onclick="actForzarSel(\'on\')">Encender por un motivo</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-t" onclick="actTadaAbrir()">Desactivar en Tada</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
     ((ACT.filtro==='obs'||c.hay||c.falta)?'<div class="act-nota">'+(ACT.filtro==='obs'?'<b>Productos obsoletos:</b> ya no se venden. No entran en las propuestas de apagar o encender. Con «Restaurar» vuelven a la lista normal. Aplica a las tres sedes. ':'')+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando.':'')+'</div>':'')+
     '<div class="act-tb"><div class="act-th"><span class="act-k">'+(todoSel?'<input type="checkbox" class="act-chk" id="act-all" aria-label="Seleccionar todos" onchange="actSelTodos(this.checked)">':'')+'</span><span>Código de Tada</span><span>'+(ACT.filtro==='obs'?'Detalle':'Componentes y stock')+'</span><span></span></div><div id="act-rows">';
   vis.slice(0,ACT.max).forEach(function(x){ h+=_actFilaHtml(x); });
@@ -439,7 +439,7 @@ function _actSelUi(){
   bar.classList.toggle('on',n>0);
   var t=document.getElementById('act-sel-n'); if(t) t.textContent=n+(n===1?' seleccionado':' seleccionados');
   var b=document.getElementById('act-sel-b'); if(b){ b.style.display=(ACT.filtro==='apagar'||ACT.filtro==='encender')?'':'none'; b.textContent=ACT.filtro==='encender'?'Marcar como encendidos':'Marcar como apagados'; }
-  var sf=document.getElementById('act-sel-f'); if(sf) sf.style.display=ACT.filtro==='obs'?'none':'';
+  var sf=document.getElementById('act-sel-f'), se=document.getElementById('act-sel-e'); if(sf) sf.style.display=ACT.filtro==='obs'?'none':''; if(se) se.style.display=ACT.filtro==='obs'?'none':'';
   var tt=document.getElementById('act-sel-t'); if(tt){ tt.style.display=(ACT.filtro==='apagar'||ACT.filtro==='encender')?'':'none'; tt.textContent=_actTadaVerbo()+' en Tada'; }
   var tb=document.getElementById('act-tadab'); if(tb) tb.textContent=_actTadaBtnTxt();
   var o=document.getElementById('act-sel-o'); if(o){ o.textContent=ACT.filtro==='obs'?'Restaurar':'Marcar obsoleto'; o.className='btn btn-sm '+(ACT.filtro==='obs'?'btn-primary':'btn-ghost'); }
@@ -611,36 +611,38 @@ function actRestablecer(){
   actCerrarEd(); _actCalcular(); _actLista(); showToast('Vuelve a la detección automática','ok');
 }
 
-/* ── apagar por un motivo: cualquier código se puede dejar apagado a mano (sin helado, dañado, vencido…) ── */
-var ACT_MOTIVOS=['Sin helado','Producto dañado o vencido','Se acabó (no cuadra el sistema)','Promoción terminada','Otro motivo'];
-function _actForzarModal(keys,titulo){
+/* ── apagar o encender por un motivo: cualquier código se puede dejar apagado o encendido a mano (sin helado, ya llegó helado…) ── */
+var ACT_MOT_OFF=['Sin helado','Producto dañado o vencido','Se acabó (no cuadra el sistema)','Promoción terminada','Otro motivo'];
+var ACT_MOT_ON=['Ya hay helado','Llegó mercadería (no cuadra el sistema)','Promoción nueva','Pedido especial','Otro motivo'];
+function _actForzarModal(keys,titulo,a){
   actForzarCerrar();
-  var m=document.createElement('div'); m.id='act-fz'; m.className='act-mod'; m.setAttribute('role','dialog'); m.setAttribute('aria-label','Apagar por un motivo');
-  m.innerHTML='<div class="act-hc"><div class="act-hh"><b>Apagar por un motivo</b><button type="button" class="btn btn-ghost btn-sm" onclick="actForzarCerrar()">Cancelar</button></div><div class="act-tp">'+
-    '<p><b>'+esc(titulo)+'</b></p><p class="act-tpn">Mientras esté apagado a mano, la app nunca lo propondrá encender y aparecerá en <b>Apagar</b> si sigue activo en Tada. Puedes quitarlo cuando quieras.</p>'+
-    '<div class="act-mot" role="radiogroup" aria-label="Motivo">'+ACT_MOTIVOS.map(function(t,i){ return '<label><input type="radio" name="act-mot" value="'+i+'"'+(i===0?' checked':'')+'><span>'+t+'</span></label>'; }).join('')+'<input class="inp" id="act-mot-o" type="text" maxlength="60" placeholder="Escribe el motivo" aria-label="Otro motivo" hidden></div>'+
-    '<div class="act-tpb"><button type="button" class="btn btn-primary" onclick="actForzarOk()">Apagar a mano</button></div></div></div>';
-  m._keys=keys; m.onclick=function(e){ if(e.target===m) actForzarCerrar(); };
-  m.addEventListener('change',function(e){ if(e.target&&e.target.name==='act-mot'){ var o=document.getElementById('act-mot-o'); o.hidden=+e.target.value!==ACT_MOTIVOS.length-1; if(!o.hidden) o.focus(); } });
+  var on=a==='on', mots=on?ACT_MOT_ON:ACT_MOT_OFF;
+  var m=document.createElement('div'); m.id='act-fz'; m.className='act-mod'; m.setAttribute('role','dialog'); m.setAttribute('aria-label',on?'Encender por un motivo':'Apagar por un motivo');
+  m.innerHTML='<div class="act-hc"><div class="act-hh"><b>'+(on?'Encender':'Apagar')+' por un motivo</b><button type="button" class="btn btn-ghost btn-sm" onclick="actForzarCerrar()">Cancelar</button></div><div class="act-tp">'+
+    '<p><b>'+esc(titulo)+'</b></p><p class="act-tpn">'+(on?'Mientras esté encendido a mano, la app lo da por bueno aunque falte stock y aparecerá en <b>Encender</b> si sigue apagado en Tada.':'Mientras esté apagado a mano, la app nunca lo propondrá encender y aparecerá en <b>Apagar</b> si sigue activo en Tada.')+' Puedes quitarlo cuando quieras.</p>'+
+    '<div class="act-mot" role="radiogroup" aria-label="Motivo">'+mots.map(function(t,i){ return '<label><input type="radio" name="act-mot" value="'+i+'"'+(i===0?' checked':'')+'><span>'+t+'</span></label>'; }).join('')+'<input class="inp" id="act-mot-o" type="text" maxlength="60" placeholder="Escribe el motivo" aria-label="Otro motivo" hidden></div>'+
+    '<div class="act-tpb"><button type="button" class="btn btn-primary" onclick="actForzarOk()">'+(on?'Encender a mano':'Apagar a mano')+'</button></div></div></div>';
+  m._keys=keys; m._a=on?'on':'off'; m.onclick=function(e){ if(e.target===m) actForzarCerrar(); };
+  m.addEventListener('change',function(e){ if(e.target&&e.target.name==='act-mot'){ var o=document.getElementById('act-mot-o'); o.hidden=+e.target.value!==mots.length-1; if(!o.hidden) o.focus(); } });
   document.body.appendChild(m);
 }
-function actForzar(i){ var x=ACT.ev[i]; if(!x) return; _actForzarModal([_actNorm(x.r.d)],x.r.d); }
-function actForzarSel(){
+function actForzar(i,a){ var x=ACT.ev[i]; if(!x) return; _actForzarModal([_actNorm(x.r.d)],x.r.d,a); }
+function actForzarSel(a){
   var ids=Object.keys(ACT.sel).map(Number); var keys=ACT.ev.filter(function(x){ return !x.r.obs&&ids.indexOf(x.r.id)>=0; }).map(function(x){ return _actNorm(x.r.d); });
-  if(!keys.length) return; _actForzarModal(keys,keys.length+(keys.length===1?' código seleccionado':' códigos seleccionados'));
+  if(!keys.length) return; _actForzarModal(keys,keys.length+(keys.length===1?' código seleccionado':' códigos seleccionados'),a);
 }
 function actForzarCerrar(){ var m=document.getElementById('act-fz'); if(m) m.remove(); }
 function actForzarOk(){
-  var m=document.getElementById('act-fz'); if(!m) return; var r=m.querySelector('input[name=act-mot]:checked'), i=r?+r.value:0, mot=ACT_MOTIVOS[i];
-  if(i===ACT_MOTIVOS.length-1){ mot=(document.getElementById('act-mot-o').value||'').trim(); if(!mot){ document.getElementById('act-mot-o').focus(); return; } }
+  var m=document.getElementById('act-fz'); if(!m) return; var on=m._a==='on', mots=on?ACT_MOT_ON:ACT_MOT_OFF, r=m.querySelector('input[name=act-mot]:checked'), i=r?+r.value:0, mot=mots[i];
+  if(i===mots.length-1){ mot=(document.getElementById('act-mot-o').value||'').trim(); if(!mot){ document.getElementById('act-mot-o').focus(); return; } }
   var keys=m._keys||[], t=new Date().toISOString();
-  keys.forEach(function(k){ ACT.forzar[k]={ m:mot, t:t, u:S.usuario||'' }; });
+  keys.forEach(function(k){ ACT.forzar[k]={ a:on?'on':'off', m:mot, t:t, u:S.usuario||'' }; });
   _actGuardar('forzar',ACT.forzar); ACT.sel={}; actForzarCerrar(); _actCalcular(); _actLista(); _actFlash();
-  showToast(keys.length+(keys.length===1?' código apagado a mano':' códigos apagados a mano')+' · '+mot+'. Los activos en Tada están en Apagar.','ok');
+  showToast(keys.length+(keys.length===1?' código':' códigos')+(on?' encendido':' apagado')+(keys.length===1?'':'s')+' a mano · '+mot+'. Los que siguen '+(on?'apagados':'activos')+' en Tada están en '+(on?'Encender':'Apagar')+'.','ok');
 }
 function actForzarQuitar(i){
-  var x=ACT.ev[i]; if(!x) return; delete ACT.forzar[_actNorm(x.r.d)]; _actGuardar('forzar',ACT.forzar); _actCalcular(); _actLista(); _actFlash();
-  showToast('Apagado manual quitado: vuelve a evaluarse por stock','ok');
+  var x=ACT.ev[i]; if(!x) return; var on=x.v.forz&&x.v.forz.a==='on'; delete ACT.forzar[_actNorm(x.r.d)]; _actGuardar('forzar',ACT.forzar); _actCalcular(); _actLista(); _actFlash();
+  showToast((on?'Encendido':'Apagado')+' manual quitado: vuelve a evaluarse por stock','ok');
 }
 
 /* ── producto obsoleto: ya no se vende; sale de las propuestas y queda en su propia sección (las 3 sedes) ── */
@@ -774,7 +776,7 @@ function exportActivacion(){
   }
   var f=_actVisibles().filter(function(x){ return ACT.filtro!=='todos'||x.v.accion==='apagar'||x.v.accion==='encender'||x.v.accion==='revisar'||x.v.accion==='falta'; });
   _exportXLSX(['Código de Tada','Precio S/','En Tada','Propuesta','Motivo','Componentes'],f,function(x){
-    var a=ACT_ACC[x.v.accion][0], mot=x.v.forz?'Apagado manual: '+x.v.forz.m:x.v.accion==='apagar'||x.v.accion==='ok_off'||x.v.accion==='falta'?x.v.falta.map(_actCorto).join(' | '):x.v.accion==='revisar'?x.v.sin+' componente(s) sin SKU':'';
+    var a=ACT_ACC[x.v.accion][0], mot=x.v.forz?(x.v.forz.a==='on'?'Encendido':'Apagado')+' manual: '+x.v.forz.m:x.v.accion==='apagar'||x.v.accion==='ok_off'||x.v.accion==='falta'?x.v.falta.map(_actCorto).join(' | '):x.v.accion==='revisar'?x.v.sin+' componente(s) sin SKU':'';
     return [x.r.d,x.r.p,x.r.on===null||x.r.on===undefined?'Sin dato':x.r.on?'Activo':'Apagado',a,mot,x.v.comps.map(function(c){ return c.ign?c.txt+' [ignorado]':(c.sku?(c.desc||c.bees||c.txt)+' (SKU '+c.sku+', '+c.units+' u. = '+_actFmtP(c.packs)+' packs)':c.txt+' [sin SKU]'); }).join(' + ')];
   },'Activacion','activacion_codigos_tada');
 }
