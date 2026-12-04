@@ -433,7 +433,7 @@ function _actLista(){
     _actFiltrosCM()+
     ((ACT.filtro==='apagar'&&c.apagar>0)||(ACT.filtro==='encender'&&c.encender>0)?'<button type="button" class="btn btn-primary act-tadab" id="act-tadab" onclick="actTadaAbrir()">'+_actTadaBtnTxt()+'</button>':'')+
     '<span class="act-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
-    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-o" onclick="actObsoletoSel()"></button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-f" onclick="actForzarSel(\'off\')">Apagar por un motivo</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-e" onclick="actForzarSel(\'on\')">Encender por un motivo</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-t" onclick="actTadaAbrir()">Desactivar en Tada</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
+    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><div class="act-mw" id="act-sel-mw"><button type="button" class="btn btn-ghost btn-sm" aria-haspopup="menu" onclick="actMenu(event,\'sel\')">Más <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="act-menu" id="act-mn-sel" role="menu"><button type="button" role="menuitem" id="act-sel-o" onclick="actObsoletoSel()">Marcar obsoleto</button><button type="button" role="menuitem" id="act-sel-f" onclick="actForzarSel(\'off\')">Apagar por un motivo</button><button type="button" role="menuitem" id="act-sel-e" onclick="actForzarSel(\'on\')">Encender por un motivo</button></div></div><button type="button" class="btn btn-ghost btn-sm" id="act-sel-b" onclick="actMarcarSel()">Solo registrar</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-t" onclick="actTadaAbrir()">Activar en Tada</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-r" onclick="actObsoletoSel()" style="display:none">Restaurar</button></div></section>'+
     ((ACT.filtro==='obs'||c.hay||c.falta)?'<div class="act-nota">'+(ACT.filtro==='obs'?'<b>Productos obsoletos:</b> ya no se venden. No entran en las propuestas de apagar o encender. Con «Restaurar» vuelven a la lista normal. Aplica a las tres sedes. ':'')+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando.':'')+'</div>':'')+
     '<div class="act-tb"><div class="act-th"><span class="act-k">'+(todoSel?'<input type="checkbox" class="act-chk" id="act-all" aria-label="Seleccionar todos" onchange="actSelTodos(this.checked)">':'')+'</span><span>Código de Tada</span><span>'+(ACT.filtro==='obs'?'Detalle':'Componentes y stock')+'</span><span></span></div><div id="act-rows">';
   vis.slice(0,ACT.max).forEach(function(x){ h+=_actFilaHtml(x); });
@@ -464,11 +464,16 @@ function _actSelUi(){
   var n=Object.keys(ACT.sel).length, bar=document.getElementById('act-sel'); if(!bar) return;
   bar.classList.toggle('on',n>0);
   var t=document.getElementById('act-sel-n'); if(t) t.textContent=n+(n===1?' seleccionado':' seleccionados');
-  var b=document.getElementById('act-sel-b'); if(b){ b.style.display=(ACT.filtro==='apagar'||ACT.filtro==='encender')?'':'none'; b.textContent=ACT.filtro==='encender'?'Marcar como encendidos':'Marcar como apagados'; }
-  var sf=document.getElementById('act-sel-f'), se=document.getElementById('act-sel-e'); if(sf) sf.style.display=ACT.filtro==='obs'?'none':''; if(se) se.style.display=ACT.filtro==='obs'?'none':'';
-  var tt=document.getElementById('act-sel-t'); if(tt){ tt.style.display=(ACT.filtro==='apagar'||ACT.filtro==='encender')?'':'none'; tt.textContent=_actTadaVerbo()+' en Tada'; }
+  /* barra simple: acción principal «Activar/Desactivar en Tada»; «Solo registrar» (sin tocar Tada) y el menú «Más» para lo poco usado */
+  var f=ACT.filtro, ap=f==='apagar'||f==='encender', obs=f==='obs';
+  var b=document.getElementById('act-sel-b'); if(b){ b.style.display=ap?'':'none'; b.title=(f==='encender'?'Marca estos códigos como encendidos en la app, sin tocar Tada':'Marca estos códigos como apagados en la app, sin tocar Tada'); b.setAttribute('aria-label',b.title); }
+  var tt=document.getElementById('act-sel-t'); if(tt){ tt.style.display=ap?'':'none'; tt.textContent=_actTadaVerbo()+' en Tada'; }
+  var mw=document.getElementById('act-sel-mw'); if(mw) mw.style.display=obs?'none':'';
+  var sf=document.getElementById('act-sel-f'), se=document.getElementById('act-sel-e');   /* solo el «por un motivo» que no repite lo que ya propone la pestaña */
+  if(sf) sf.style.display=(obs||f==='apagar')?'none':''; if(se) se.style.display=(obs||f==='encender')?'none':'';
+  var o=document.getElementById('act-sel-o'); if(o) o.style.display=obs?'none':'';
+  var r=document.getElementById('act-sel-r'); if(r) r.style.display=obs?'':'none';
   var tb=document.getElementById('act-tadab'); if(tb) tb.textContent=_actTadaBtnTxt();
-  var o=document.getElementById('act-sel-o'); if(o){ o.textContent=ACT.filtro==='obs'?'Restaurar':'Marcar obsoleto'; o.className='btn btn-sm '+(ACT.filtro==='obs'?'btn-primary':'btn-ghost'); }
   var all=document.getElementById('act-all'); if(all){ var tot=_actVisibles().filter(_actElegible).length; all.checked=n>0&&n>=tot; }
 }
 function actMarcarSel(){
