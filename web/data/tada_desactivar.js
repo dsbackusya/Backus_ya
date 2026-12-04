@@ -183,7 +183,6 @@ function iniciarTadaDesactivar(opts) {
     '<div class="ph"><span class="chip" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></span>' +
     '<div><h3 id="tdx-t">' + VERBO + ' en Tada</h3><p><span class="tn">' + LISTA.length + '</span> ' + (LISTA.length === 1 ? 'código' : 'códigos') + ' de la app</p></div>' +
     '<button type="button" class="x" data-a="cerrar" aria-label="Cerrar panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-    '<div class="steps" id="tdx-steps"></div>' +
     '<div class="bar"><span class="tn" id="tdx-mar"></span><span><button type="button" data-a="marcar">Marcar todos</button><button type="button" data-a="desmarcar">Desmarcar</button><button type="button" data-a="quitar" title="Saca de la lista los códigos marcados">Quitar marcados</button></span></div>' +
     '<div class="lista" id="tdx-lista" role="group" aria-label="Códigos"></div>' +
     '<div class="prog" id="tdx-prog" hidden aria-live="polite"><div class="t"><span class="tn" id="tdx-prog-t"></span><span class="tn" id="tdx-prog-p"></span></div><div class="r"><i id="tdx-prog-i"></i></div></div>' +
@@ -198,17 +197,16 @@ function iniciarTadaDesactivar(opts) {
   function pendientes() { return LISTA.filter(function (d, i) { return S.mar[i] && (S.est[i] === 'sim' || S.est[i] === 'pend'); }).length; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function pintar() {
-    var v = VERBO, n = nMar(), pasos = ['Simular', 'Probar con 1', v + ' todos'];
+    var v = VERBO, n = nMar();
     $('tdx-mar').textContent = n + ' de ' + LISTA.length + ' marcados';
-    $('tdx-steps').innerHTML = pasos.map(function (t, i) { var s = S.paso > i + 1 ? 'hecho' : (S.paso === i + 1 ? 'actual' : 'pend'); return '<div class="st" data-s="' + s + '"><span class="d">' + (s === 'hecho' ? '✓' : (i + 1)) + '</span><span>' + t + '</span></div>'; }).join('');
     $('tdx-lista').innerHTML = LISTA.map(function (d, i) {
       var e = E[S.est[i]], det = S.det[i] ? ' title="' + esc(S.det[i]) + '"' : '';
       return '<div class="it" role="checkbox" tabindex="0" aria-checked="' + S.mar[i] + '" data-i="' + i + '" data-e="' + S.est[i] + '"><span class="cb"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="nm" title="' + esc(d) + '">' + esc(d) + '</span><span class="est" data-k="' + (S.est[i] === 'err' || S.est[i] === 'dup' ? S.est[i] : S.est[i]) + '"' + det + '>' + IC[e[0]] + e[1] + '</span></div>';
     }).join('');
     var cta = $('tdx-cta'), t = $('tdx-cta-t');
-    cta.classList.toggle('fuerte', S.paso === 3); cta.disabled = S.corriendo || (n === 0 && S.paso < 4);
-    t.textContent = S.paso === 1 ? 'Simular · no cambia nada' : S.paso === 2 ? v + ' 1 de prueba' : S.paso === 3 ? 'Mantén para ' + v.toLowerCase() + ' ' + pendientes() + ' más' : 'Cerrar';
-    $('tdx-ayuda').textContent = S.paso === 1 ? 'Primero se simula: Tada no cambia.' : S.paso === 2 ? 'Se aplica a un solo código para comprobar.' : S.paso === 3 ? 'Mantén pulsado 1 segundo para confirmar.' : '';
+    cta.classList.toggle('fuerte', S.paso === 1); cta.disabled = S.corriendo || (n === 0 && S.paso < 4);
+    t.textContent = S.paso === 4 ? 'Cerrar' : v + ' ' + n + (n === 1 ? ' código' : ' códigos');
+    $('tdx-ayuda').textContent = '';
     $('tdx-parar').hidden = !S.corriendo;
   }
   function aviso(t) { var a = $('tdx-aviso'); a.textContent = t || ''; a.hidden = !t; }
@@ -217,7 +215,7 @@ function iniciarTadaDesactivar(opts) {
     if (S.corriendo) return;
     var L = LISTA.map(function (d, i) { return i; }).filter(function (i) { return S.mar[i] && !(modo === 'aplicar' && S.est[i] === 'hecho'); });
     if (!L.length) { aviso('No hay códigos marcados.'); return; }
-    S.corriendo = true; S.parar = false; aviso('');
+    var detenido = false; S.corriendo = true; S.parar = false; aviso('');
     if (!S.res) S.res = { version: 1, accion: ENC ? 'encender' : 'apagar', fecha: new Date().toISOString(), modo: modo, apagados: [], yaApagados: [], encendidos: [], yaEncendidos: [], noEncontrados: [], otros: [] };
     var CAMB = ENC ? 'encendidos' : 'apagados', YA = ENC ? 'yaEncendidos' : 'yaApagados', hechos = 0, total = L.length, rr = S.res;
     function quitar(arr, d) { var k = arr.indexOf(d); if (k >= 0) arr.splice(k, 1); }
@@ -237,15 +235,12 @@ function iniciarTadaDesactivar(opts) {
         else if (r.r !== 'se_cambiaria') rr.otros.push({ d: d, r: r.r, det: r.d || '' });
       }
       pintar(); $('tdx-prog-i').style.transform = 'scaleX(' + ((k + 1) / total) + ')'; $('tdx-prog-p').textContent = Math.round((k + 1) / total * 100) + '%';
-      if (r.r === 'popup_desconocido') { aviso('Me detengo: apareció una ventana de Tada que no reconozco. Dice: «' + (r.d || '') + '»'); break; }
+      if (r.r === 'popup_desconocido') { detenido = true; aviso('Me detengo: apareció una ventana de Tada que no reconozco. Dice: «' + (r.d || '') + '»'); break; }
       if (modo === 'aplicar' && solo1 && hechos >= 1) break;
       await pausa(PAUSA);
     }
     S.corriendo = false; limpiarBusqueda();
-    if (modo === 'simular') S.paso = 2;
-    else if (solo1 && pendientes() === 0) { S.paso = 4; resumen(); }   /* la prueba ya cubrió todos los marcados: no queda nada por confirmar */
-    else if (solo1) { S.paso = 3; aviso('Prueba lista: revisa en Tada que el producto quedó ' + (ENC ? '«En stock»' : '«Fuera de stock»') + '.'); }
-    else if (!S.parar && pendientes() === 0) { S.paso = 4; resumen(); }
+    if (!S.parar && !detenido) { S.paso = 4; resumen(); }   /* directo: se aplica a todos los marcados y se muestra el resumen */
     $('tdx-prog').hidden = S.paso === 4; pintar();
   }
   function resumen() {
@@ -272,7 +267,7 @@ function iniciarTadaDesactivar(opts) {
   ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { cta.addEventListener(ev, finHold); });
   cta.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && S.paso === 3) { e.preventDefault(); if (!e.repeat) inicioHold(); } });
   cta.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') finHold(); });
-  cta.addEventListener('click', function () { if (S.corriendo) return; if (S.paso === 1) correr('simular'); else if (S.paso === 2) correr('aplicar', true); else if (S.paso === 4) cerrar(); });
+  cta.addEventListener('click', function () { if (S.corriendo) return; if (S.paso === 1) correr('aplicar', false); else if (S.paso === 4) cerrar(); });
 
   /* saca de la lista (y de lo guardado en la extensión) los códigos indicados */
   function guardarLista() { if (opts.alQuitar) { try { opts.alQuitar(LISTA.slice()); } catch (e) { /* ignorar */ } } }
@@ -311,7 +306,7 @@ function iniciarTadaDesactivar(opts) {
     if (window.__tadaDes && window.__tadaDes.p === p) window.__tadaDes = null;
     if (!sinAviso && opts.alCerrar) { try { opts.alCerrar(); } catch (e) { /* ignorar */ } }
   }
-  window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm, p: p };
+  window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm, p: p, ocupado: function () { return S.corriendo; } };
   pintar();
   void p.offsetWidth; p.dataset.abierto = 'true';   /* entra desde la esquina donde estaba el botón */
   setTimeout(function () { try { cta.focus({ preventScroll: true }); } catch (e) { /* ignorar */ } }, 80);

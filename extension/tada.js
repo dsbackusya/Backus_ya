@@ -29,6 +29,9 @@
   }
   chrome.storage.local.get(['lista', 'accion'], function (d) { pintar(d.lista, d.accion); });
   chrome.storage.onChanged.addListener(function (c, area) {
-    if (area === 'local' && c.lista && !document.getElementById('tada-des')) chrome.storage.local.get(['lista', 'accion'], function (d) { pintar(d.lista, d.accion); });
+    if (area !== 'local' || !c.listaTs) return;   /* listaTs cambia solo cuando la app envía una lista nueva (no cuando el panel quita códigos) */
+    var h = window.__tadaDes;   /* un panel viejo ya terminado no debe tapar la lista nueva de la app */
+    if (h && document.getElementById('tada-des')) { if (h.ocupado && h.ocupado()) return; try { h.cerrar(true); } catch (e) { /* ignorar */ } }
+    chrome.storage.local.get(['lista', 'accion'], function (d) { pintar(d.lista, d.accion); });
   });
 })();
