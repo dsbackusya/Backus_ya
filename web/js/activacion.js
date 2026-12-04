@@ -804,7 +804,7 @@ function _actRepetirSync(){
 }
 /* títulos: «Sin stock» solo si de verdad no queda nada; si quedan unidades pero bajo el mínimo, «Bajo el mínimo» */
 function _actTit(l){ return l.every(function(a){ return a.cant<=0; })?'Sin stock':'Bajo el mínimo'; }
-function _actQuedanVoz(a){ return 'Quedan '+a.cant+' de '+a.need+(a.modo==='u'?' unidades':'')+'.'; }
+function _actQuedanVoz(a){ var u=a.modo==='u'?['unidad','unidades']:['pack','packs']; return a.cant===1?'Queda 1 '+u[0]+'.':'Quedan '+a.cant+' '+u[1]+'.'; }
 /* voz corta: lo primero es la orden (lento), después el producto y cuánto queda */
 function _actFraseVoz(l){
   var nom=function(x){ return _actNombreVoz(x.n); }, tot=l.reduce(function(t,x){ return t+(x.cods||0); },0);
