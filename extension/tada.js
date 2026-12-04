@@ -18,7 +18,8 @@
       iniciarTadaDesactivar({
         lista: lista,
         accion: enc ? 'encender' : 'apagar',
-        alTerminar: function (res) { chrome.storage.local.set({ resultado: res }); chrome.storage.local.remove(['lista', 'accion']); },
+        alTerminar: function (res) { chrome.storage.local.set({ resultado: res }); },
+        alQuitar: function (rest) { if (rest && rest.length) chrome.storage.local.set({ lista: rest }); else chrome.storage.local.remove(['lista', 'accion']); },
         alCerrar: function () { chrome.storage.local.get(['lista', 'accion'], function (d) { pintar(d.lista, d.accion); }); }
       });
       setTimeout(function () { if (b.parentNode) b.remove(); if (boton === b) boton = null; }, 200);

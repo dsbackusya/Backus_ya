@@ -184,7 +184,7 @@ function iniciarTadaDesactivar(opts) {
     '<div><h3 id="tdx-t">' + VERBO + ' en Tada</h3><p><span class="tn">' + LISTA.length + '</span> ' + (LISTA.length === 1 ? 'código' : 'códigos') + ' de la app</p></div>' +
     '<button type="button" class="x" data-a="cerrar" aria-label="Cerrar panel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="steps" id="tdx-steps"></div>' +
-    '<div class="bar"><span class="tn" id="tdx-mar"></span><span><button type="button" data-a="marcar">Marcar todos</button><button type="button" data-a="quitar">Quitar</button></span></div>' +
+    '<div class="bar"><span class="tn" id="tdx-mar"></span><span><button type="button" data-a="marcar">Marcar todos</button><button type="button" data-a="desmarcar">Desmarcar</button><button type="button" data-a="quitar" title="Saca de la lista los códigos marcados">Quitar marcados</button></span></div>' +
     '<div class="lista" id="tdx-lista" role="group" aria-label="Códigos"></div>' +
     '<div class="prog" id="tdx-prog" hidden aria-live="polite"><div class="t"><span class="tn" id="tdx-prog-t"></span><span class="tn" id="tdx-prog-p"></span></div><div class="r"><i id="tdx-prog-i"></i></div></div>' +
     '<div class="aviso" id="tdx-aviso" hidden role="alert"></div>' +
@@ -256,6 +256,8 @@ function iniciarTadaDesactivar(opts) {
     if (opts.alTerminar && (R[CAMB].length || R[YA].length)) { try { opts.alTerminar(R); enviado = true; } catch (e) { /* ignorar */ } }
     $('tdx-res-s').innerHTML = enviado ? 'Resultado enviado a la app: los códigos se marcan solos como ' + (ENC ? 'activados' : 'desactivados') + '.' : '<button type="button" data-a="copiar" style="color:var(--accent-soft);padding:6px 0">Copiar resultado para pegarlo en la app</button>';
     $('tdx-res').hidden = false;
+    /* lo ya hecho sale de la lista guardada: no vuelve a aparecer en la pastilla */
+    if (opts.alQuitar) { try { opts.alQuitar(LISTA.filter(function (d, i) { return S.est[i] !== 'hecho' && S.est[i] !== 'ya'; })); } catch (e) { /* ignorar */ } }
   }
   function copiar() {
     var t = JSON.stringify(S.res), fin = function () { aviso('Resultado copiado. Pégalo en la app («' + VERBO + ' en Tada» → «Pegar resultado»).'); };
@@ -272,12 +274,30 @@ function iniciarTadaDesactivar(opts) {
   cta.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') finHold(); });
   cta.addEventListener('click', function () { if (S.corriendo) return; if (S.paso === 1) correr('simular'); else if (S.paso === 2) correr('aplicar', true); else if (S.paso === 4) cerrar(); });
 
+  /* saca de la lista (y de lo guardado en la extensión) los códigos indicados */
+  function guardarLista() { if (opts.alQuitar) { try { opts.alQuitar(LISTA.slice()); } catch (e) { /* ignorar */ } } }
+  function sacar(fuera) {
+    var L2 = [], M2 = [], E2 = [], D2 = {};
+    LISTA.forEach(function (d, i) { if (fuera(i)) return; D2[L2.length] = S.det[i]; L2.push(d); M2.push(S.mar[i]); E2.push(S.est[i]); });
+    LISTA.length = 0; L2.forEach(function (d) { LISTA.push(d); });
+    S.mar = M2; S.est = E2; S.det = D2;
+    var n = p.querySelector('.ph .tn'); if (n) n.textContent = LISTA.length;
+  }
+  function quitarMarcados() {
+    if (S.corriendo) return;
+    if (!nMar()) { aviso('Marca los códigos que quieres quitar de la lista.'); return; }
+    var mar = S.mar.slice(); sacar(function (i) { return mar[i]; }); aviso(''); guardarLista();
+    if (!LISTA.length) { cerrar(); return; }
+    if (S.paso > 3) S.paso = 3; if (pendientes() === 0) S.paso = Math.min(S.paso, 2);
+    pintar();
+  }
   function marcar(i) { if (S.corriendo) return; S.mar[i] = !S.mar[i]; pintar(); var f = p.querySelector('.it[data-i="' + i + '"]'); if (f && document.activeElement !== f && p.contains(document.activeElement)) f.focus(); }
   p.addEventListener('click', function (e) {
     var it = e.target.closest && e.target.closest('.it'); if (it) { marcar(+it.dataset.i); return; }
     var a = e.target.closest && e.target.closest('[data-a]'); a = a && a.getAttribute('data-a'); if (!a) return;
     if (a === 'cerrar') cerrar(); else if (a === 'parar') S.parar = true;
-    else if (a === 'marcar' || a === 'quitar') { if (!S.corriendo) { S.mar = S.mar.map(function () { return a === 'marcar'; }); pintar(); } }
+    else if (a === 'marcar' || a === 'desmarcar') { if (!S.corriendo) { S.mar = S.mar.map(function () { return a === 'marcar'; }); pintar(); } }
+    else if (a === 'quitar') quitarMarcados();
     else if (a === 'copiar') copiar();
   });
   p.addEventListener('keydown', function (e) {
