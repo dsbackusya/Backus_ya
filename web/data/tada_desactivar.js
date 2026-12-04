@@ -34,10 +34,7 @@ function tdxEstilos() {
     '.tdx .x{margin-left:auto;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--text3);transition:transform 140ms var(--eo),background-color 160ms var(--eo)}.tdx .x:active{transform:scale(.94)}',
     '@media (hover:hover) and (pointer:fine){.tdx .x:hover{background:var(--surface2);color:var(--text)}}',
     '.tdx .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 16px 12px}',
-    '.tdx .res .und{display:block;width:100%;min-height:44px;margin-top:10px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:inherit;font-weight:600;cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1),background-color 160ms ease-out}',
-    '.tdx .res .und[hidden]{display:none}',
-    '.tdx .res .und:active{transform:scale(.97)}',
-    '@media (hover:hover) and (pointer:fine){.tdx .res .und:hover{background:rgba(255,255,255,.1)}}',
+    '.tdx .cta[hidden]{display:none}',
     '.tdx .st{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface2);color:var(--text3);font-size:12px;border:1px solid transparent;transition:background-color 200ms var(--eo),color 200ms var(--eo),border-color 200ms var(--eo)}',
     '.tdx .st .d{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:10.5px;font-weight:700;background:var(--line2);color:var(--text2)}',
     '.tdx .st[data-s=actual]{color:var(--text);border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--surface2))}.tdx .st[data-s=actual] .d{background:var(--accent);color:#fff}',
@@ -178,10 +175,13 @@ function iniciarTadaDesactivar(opts) {
     ya: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
     nf: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
   };
-  var E = {
-    pend: ['pend', 'Pendiente'], corriendo: ['spin', 'Procesando'], sim: ['sim', ENC ? 'Se encendería' : 'Se apagaría'], hecho: ['ok', ENC ? 'Encendido' : 'Apagado'],
-    ya: ['ya', ENC ? 'Ya estaba encendido' : 'Ya estaba apagado'], nf: ['nf', 'No encontrado'], dup: ['nf', 'Duplicado, no se toca'], err: ['nf', 'No se pudo']
-  };
+  function etiquetas() {   /* depende de la dirección actual (activar / desactivar), que puede alternarse en el mismo panel */
+    return {
+      pend: ['pend', 'Pendiente'], corriendo: ['spin', 'Procesando'], sim: ['sim', ENC ? 'Se encendería' : 'Se apagaría'], hecho: ['ok', ENC ? 'Encendido' : 'Apagado'],
+      ya: ['ya', ENC ? 'Ya estaba encendido' : 'Ya estaba apagado'], nf: ['nf', 'No encontrado'], dup: ['nf', 'Duplicado, no se toca'], err: ['nf', 'No se pudo']
+    };
+  }
+  function fijarDir(enc) { ENC = enc; VERBO = enc ? 'Activar' : 'Desactivar'; FINAL = enc ? 'true' : 'false'; }
   var S = { paso: 1, corriendo: false, parar: false, mar: LISTA.map(function () { return true; }), est: LISTA.map(function () { return 'pend'; }), det: {}, res: null };
 
   var p = document.createElement('div'); p.id = 'tada-des'; p.className = 'tdx'; p.dataset.accion = ENC ? 'on' : 'off'; p.dataset.abierto = 'false';
@@ -194,8 +194,8 @@ function iniciarTadaDesactivar(opts) {
     '<div class="lista" id="tdx-lista" role="group" aria-label="Códigos"></div>' +
     '<div class="prog" id="tdx-prog" hidden aria-live="polite"><div class="t"><span class="tn" id="tdx-prog-t"></span><span class="tn" id="tdx-prog-p"></span></div><div class="r"><i id="tdx-prog-i"></i></div></div>' +
     '<div class="aviso" id="tdx-aviso" hidden role="alert"></div>' +
-    '<div class="res" id="tdx-res" hidden role="status"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tdx-res-t"></span></b><div class="cs" id="tdx-res-c"></div><small id="tdx-res-s"></small><button type="button" class="und" data-a="deshacer" id="tdx-und" hidden></button></div>' +
-    '<div class="pf"><button type="button" class="sec" data-a="parar" id="tdx-parar" hidden>Detener</button><button type="button" class="cta" id="tdx-cta"><i class="rel"></i><span id="tdx-cta-t"></span></button></div>' +
+    '<div class="res" id="tdx-res" hidden role="status"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tdx-res-t"></span></b><div class="cs" id="tdx-res-c"></div><small id="tdx-res-s"></small></div>' +
+    '<div class="pf"><button type="button" class="sec" data-a="parar" id="tdx-parar" hidden>Detener</button><button type="button" class="sec" data-a="descartar" id="tdx-cerrar">Cerrar</button><button type="button" class="cta" id="tdx-cta"><i class="rel"></i><span id="tdx-cta-t"></span></button></div>' +
     '<div class="ayuda" id="tdx-ayuda"></div>';
   document.body.appendChild(p);
   var $ = function (id) { return p.querySelector('#' + id); };
@@ -206,16 +206,21 @@ function iniciarTadaDesactivar(opts) {
   function pintar() {
     var v = VERBO, n = nMar();
     $('tdx-mar').textContent = n + ' de ' + LISTA.length + ' marcados';
+    var ET = etiquetas();
     $('tdx-lista').innerHTML = LISTA.map(function (d, i) {
-      var e = E[S.est[i]], det = S.det[i] ? ' title="' + esc(S.det[i]) + '"' : '';
+      var e = ET[S.est[i]], det = S.det[i] ? ' title="' + esc(S.det[i]) + '"' : '';
       return '<div class="it" role="checkbox" tabindex="0" aria-checked="' + S.mar[i] + '" data-i="' + i + '" data-e="' + S.est[i] + '"><span class="cb"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="nm" title="' + esc(d) + '">' + esc(d) + '</span><span class="est" data-k="' + (S.est[i] === 'err' || S.est[i] === 'dup' ? S.est[i] : S.est[i]) + '"' + det + '>' + IC[e[0]] + e[1] + '</span></div>';
     }).join('');
     var cta = $('tdx-cta'), t = $('tdx-cta-t');
-    cta.classList.toggle('fuerte', S.paso === 1); cta.disabled = S.corriendo || (n === 0 && S.paso < 4);
-    t.textContent = S.paso === 4 ? 'Cerrar' : v + ' ' + n + (n === 1 ? ' código' : ' códigos');
+    var hechos = camb().length;
+    cta.classList.toggle('fuerte', S.paso === 1);
+    if (S.paso === 4) { cta.hidden = !hechos; cta.disabled = S.corriendo; t.textContent = (ENC ? 'Desactivar' : 'Activar') + (hechos === 1 ? ' código' : ' códigos'); }   /* ya hecho: se ofrece lo contrario */
+    else { cta.hidden = false; cta.disabled = S.corriendo || n === 0; t.textContent = v + (n === 1 ? ' código' : ' códigos'); }
     $('tdx-ayuda').textContent = '';
-    $('tdx-parar').hidden = !S.corriendo;
+    $('tdx-parar').hidden = !S.corriendo; $('tdx-cerrar').hidden = S.corriendo;
   }
+  /* códigos que ahora están en el estado pedido (los que se cambiaron o ya estaban así) */
+  function camb() { var r = []; LISTA.forEach(function (d, i) { if (S.est[i] === 'hecho' || S.est[i] === 'ya') r.push(i); }); return r; }
   function aviso(t) { var a = $('tdx-aviso'); a.textContent = t || ''; a.hidden = !t; }
 
   async function correr(modo, solo1) {
@@ -258,19 +263,24 @@ function iniciarTadaDesactivar(opts) {
     if (opts.alTerminar && (R[CAMB].length || R[YA].length)) { try { opts.alTerminar(R); enviado = true; } catch (e) { /* ignorar */ } }
     $('tdx-res-s').innerHTML = enviado ? 'Resultado enviado a la app: los códigos se marcan solos como ' + (ENC ? 'activados' : 'desactivados') + '.' : '<button type="button" data-a="copiar" style="color:var(--accent-soft);padding:6px 0">Copiar resultado para pegarlo en la app</button>';
     $('tdx-res').hidden = false;
-    /* deshacer: vuelve a dejar como estaban los códigos que esta extensión cambió (no los que «ya estaban») */
-    var cam = R[CAMB].slice(), u = $('tdx-und');
-    if (cam.length) {
-      u.textContent = 'Deshacer: volver a ' + (ENC ? 'apagar ' : 'encender ') + cam.length + (cam.length === 1 ? ' código' : ' códigos'); u.hidden = false;
-      u.onclick = function () {
-        if (S.corriendo) return;
-        var inv = ENC ? 'apagar' : 'encender';
-        iniciarTadaDesactivar({ lista: cam, accion: inv, auto: true, alTerminar: opts.alTerminar, alUltimo: opts.alUltimo, alCerrar: opts.alCerrar });
-      };
-      if (opts.alUltimo) { try { opts.alUltimo(cam, ENC ? 'encender' : 'apagar'); } catch (e) { /* ignorar */ } }
-    } else u.hidden = true;
-    /* lo ya hecho sale de la lista guardada: no vuelve a aparecer en la pastilla */
-    if (opts.alQuitar) { try { opts.alQuitar(LISTA.filter(function (d, i) { return S.est[i] !== 'hecho' && S.est[i] !== 'ya'; })); } catch (e) { /* ignorar */ } }
+  }
+  /* tras activar se ofrece desactivar y viceversa, sin bucles: solo cuando el usuario pulsa el botón */
+  function alternar() {
+    if (S.corriendo) return;
+    var cam = camb(); if (!cam.length) return;
+    var set = {}; cam.forEach(function (i) { set[i] = 1; });
+    sacar(function (i) { return !set[i]; });
+    fijarDir(!ENC);
+    S.mar = LISTA.map(function () { return true; }); S.est = LISTA.map(function () { return 'pend'; }); S.det = {}; S.res = null; S.paso = 1;
+    $('tdx-res').hidden = true; $('tdx-prog').hidden = true; aviso('');
+    $('tdx-t').textContent = VERBO + ' en Tada'; p.dataset.accion = ENC ? 'on' : 'off';
+    pintar(); correr('aplicar', false);
+  }
+  /* «Cerrar»: descarta estos códigos de forma persistente (no vuelven a aparecer al recargar) */
+  function descartar() {
+    if (S.corriendo) return;
+    if (opts.alDescartar) { try { opts.alDescartar(); } catch (e) { /* ignorar */ } }
+    cerrar(true);
   }
   function copiar() {
     var t = JSON.stringify(S.res), fin = function () { aviso('Resultado copiado. Pégalo en la app («' + VERBO + ' en Tada» → «Pegar resultado»).'); };
@@ -285,7 +295,7 @@ function iniciarTadaDesactivar(opts) {
   ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(function (ev) { cta.addEventListener(ev, finHold); });
   cta.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && S.paso === 3) { e.preventDefault(); if (!e.repeat) inicioHold(); } });
   cta.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') finHold(); });
-  cta.addEventListener('click', function () { if (S.corriendo) return; if (S.paso === 1) correr('aplicar', false); else if (S.paso === 4) cerrar(); });
+  cta.addEventListener('click', function () { if (S.corriendo) return; if (S.paso === 1) correr('aplicar', false); else if (S.paso === 4) alternar(); });
 
   /* saca de la lista (y de lo guardado en la extensión) los códigos indicados */
   function guardarLista() { if (opts.alQuitar) { try { opts.alQuitar(LISTA.slice()); } catch (e) { /* ignorar */ } } }
@@ -301,21 +311,20 @@ function iniciarTadaDesactivar(opts) {
     if (!nMar()) { aviso('Marca los códigos que quieres quitar de la lista.'); return; }
     var mar = S.mar.slice(); sacar(function (i) { return mar[i]; }); aviso(''); guardarLista();
     if (!LISTA.length) { cerrar(); return; }
-    if (S.paso > 3) S.paso = 3; if (pendientes() === 0) S.paso = Math.min(S.paso, 2);
     pintar();
   }
   function marcar(i) { if (S.corriendo) return; S.mar[i] = !S.mar[i]; pintar(); var f = p.querySelector('.it[data-i="' + i + '"]'); if (f && document.activeElement !== f && p.contains(document.activeElement)) f.focus(); }
   p.addEventListener('click', function (e) {
     var it = e.target.closest && e.target.closest('.it'); if (it) { marcar(+it.dataset.i); return; }
     var a = e.target.closest && e.target.closest('[data-a]'); a = a && a.getAttribute('data-a'); if (!a) return;
-    if (a === 'cerrar') cerrar(); else if (a === 'parar') S.parar = true;
+    if (a === 'cerrar') { if (S.paso === 4) descartar(); else cerrar(); } else if (a === 'descartar') descartar(); else if (a === 'parar') S.parar = true;
     else if (a === 'marcar' || a === 'desmarcar') { if (!S.corriendo) { S.mar = S.mar.map(function () { return a === 'marcar'; }); pintar(); } }
     else if (a === 'quitar') quitarMarcados();
     else if (a === 'copiar') copiar();
   });
   p.addEventListener('keydown', function (e) {
     if ((e.key === ' ' || e.key === 'Enter') && e.target.classList && e.target.classList.contains('it')) { e.preventDefault(); marcar(+e.target.dataset.i); }
-    else if (e.key === 'Escape' && !S.corriendo) cerrar();
+    else if (e.key === 'Escape' && !S.corriendo) { if (S.paso === 4) descartar(); else cerrar(); }
   });
 
   function cerrar(sinAviso) {
@@ -327,8 +336,7 @@ function iniciarTadaDesactivar(opts) {
   window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm, p: p, ocupado: function () { return S.corriendo; } };
   pintar();
   void p.offsetWidth; p.dataset.abierto = 'true';   /* entra desde la esquina donde estaba el botón */
-  if (opts.auto) setTimeout(function () { if (document.body.contains(p) && S.paso === 1 && !S.corriendo) cta.click(); }, 400);   /* deshacer: arranca solo */
-  else setTimeout(function () { try { cta.focus({ preventScroll: true }); } catch (e) { /* ignorar */ } }, 80);
+  setTimeout(function () { try { cta.focus({ preventScroll: true }); } catch (e) { /* ignorar */ } }, 80);
   return window.__tadaDes;
 }
 
