@@ -746,7 +746,7 @@ function actAlmProbar(){ _actSuena(); _actHabla(_actFraseVoz([{ n:'PILSEN CALLAO
 function _actVoces(){ var v=[]; try{ v=window.speechSynthesis.getVoices()||[]; }catch(e){} return v.filter(function(x){ return /^es/i.test(x.lang); }); }
 function _actVozPts(v){ var n=v.name+' '+v.lang, p=0; if(/natural/i.test(n)) p+=50; if(/online/i.test(n)) p+=20; if(/google/i.test(n)) p+=10; if(/es[-_](PE|MX|US|419|CO|AR|CL)/i.test(v.lang)) p+=5; else if(/es[-_]ES/i.test(v.lang)) p+=3; return p; }
 function _actVozAuto(vs){ return vs.slice().sort(function(a,b){ return _actVozPts(b)-_actVozPts(a); })[0]||null; }
-var ACT_VOZ_VEL=1.05, ACT_VOZ_LENTO=.8;   /* voz fija: la mejor en español del navegador; «Sin stock» se dice más lento */
+var ACT_VOZ_VEL=1.05, ACT_VOZ_LENTO=.8, ACT_VOZ_ORDEN=.9;   /* voz fija: la mejor en español del navegador; «Sin stock» se dice más lento */
 function _actVozElegida(){ return _actVozAuto(_actVoces()); }
 function _actHabla(partes,forzar){
   if((!ACT.cfg.voz&&!forzar)||!window.speechSynthesis||!window.SpeechSynthesisUtterance) return;
@@ -823,7 +823,7 @@ function _actFavicon(n){
 function _actPendSync(){
   var n=ACT.alarmas.length;
   if(ACT._tit0===undefined) ACT._tit0=document.title;
-  if(n&&!ACT._titT){ ACT._titX=false; ACT._titT=setInterval(function(){ if(!ACT.alarmas.length||!document.hidden){ document.title=ACT._tit0; return; } ACT._titX=!ACT._titX; document.title=ACT._titX?'('+ACT.alarmas.length+') Apagar códigos':ACT._tit0; },1000); }
+  if(n&&!ACT._titT){ ACT._titX=false; ACT._titT=setInterval(function(){ if(!ACT.alarmas.length||!document.hidden){ document.title=ACT._tit0; return; } ACT._titX=!ACT._titX; document.title=ACT._titX?'('+ACT.alarmas.length+') Desactivar códigos':ACT._tit0; },1000); }
   if(!n&&ACT._titT){ clearInterval(ACT._titT); ACT._titT=null; document.title=ACT._tit0; }
   if(ACT._favN!==n){ ACT._favN=n; _actFavicon(n); }
   _actRepetirSync();
@@ -839,13 +839,21 @@ function _actRepetirSync(){
 }
 /* títulos: «Sin stock» solo si de verdad no queda nada; si quedan unidades pero bajo el mínimo, «Bajo el mínimo» */
 function _actTit(l){ return l.every(function(a){ return a.cant<=0; })?'Sin stock':'Bajo el mínimo'; }
-function _actQuedanVoz(a){ var u=a.modo==='u'?['unidad','unidades']:['pack','packs']; return a.cant===1?'Queda 1 '+u[0]+'.':'Quedan '+a.cant+' '+u[1]+'.'; }
-/* voz corta: lo primero es la orden (lento), después el producto y cuánto queda */
+/* «Queda un pack» / «Quedan dos packs» (los números van en palabras para que la voz los diga con naturalidad) */
+function _actQuedanVoz(a){
+  var u=a.modo==='u'?['unidad','unidades']:['pack','packs'], n=a.cant;
+  return n===1?'Queda '+(a.modo==='u'?'una':'un')+' '+u[0]+'.':'Quedan '+_actNumPal(n)+' '+u[1]+'.';
+}
+/* voz corta: lo primero es la orden (un poco más lenta), después el producto y cuánto queda */
 function _actFraseVoz(l){
-  var nom=function(x){ return _actNombreVoz(x.n); }, tot=l.reduce(function(t,x){ return t+(x.cods||0); },0);
-  var orden=tot?'Apagar '+(tot===1?'el código':tot+' códigos')+'.':_actTit(l)+'.';
-  if(l.length===1){ var x=l[0]; return [[x.cant<=0?'Sin stock.':orden,ACT_VOZ_LENTO],[nom(x)+'.'+(x.cant<=0?(tot?' '+orden:''):' '+_actQuedanVoz(x)),ACT_VOZ_VEL]]; }
-  return [[l.every(function(a){ return a.cant<=0; })?'Sin stock.':orden,ACT_VOZ_LENTO],[l.length+' productos: '+(l.length===2?l.map(nom).join(' y '):l.slice(0,2).map(nom).join(', ')+' y '+(l.length-2)+' más')+'.'+(tot&&l.every(function(a){ return a.cant<=0; })?' '+orden:''),ACT_VOZ_VEL]];
+  var nom=function(x){ return _actNombreVoz(x.n); }, tot=l.reduce(function(t,x){ return t+(x.cods||0); },0), cero=l.every(function(a){ return a.cant<=0; });
+  var orden=tot?'Desactivar '+(tot===1?'el código':'los '+_actNumPal(tot)+' códigos')+'.':'';
+  if(l.length===1){ var x=l[0];
+    if(x.cant<=0) return [['Sin stock.',ACT_VOZ_LENTO],[nom(x)+'.'+(orden?' '+orden:''),ACT_VOZ_VEL]];
+    return [[orden||'Bajo el mínimo.',ACT_VOZ_ORDEN],[nom(x)+'. '+_actQuedanVoz(x),ACT_VOZ_VEL]];
+  }
+  var nombres=_actNumPal(l.length)+' productos: '+(l.length===2?l.map(nom).join(' y '):l.slice(0,2).map(nom).join(', ')+' y '+_actNumPal(l.length-2)+' más')+'.';
+  return cero?[['Sin stock.',ACT_VOZ_LENTO],[nombres+(orden?' '+orden:''),ACT_VOZ_VEL]]:[[orden||'Bajo el mínimo.',ACT_VOZ_ORDEN],[nombres,ACT_VOZ_VEL]];
 }
 
 
@@ -896,12 +904,12 @@ function _actAlarmaHtml(){
   var tot=sin.reduce(function(a,x){ return a+x.cods; },0), hh=function(d){ return d.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit',hour12:false}); };
   var li=ACT.alarmas.slice(0,6).map(function(a){ return '<li class="'+(a.tipo==='sin'?'':'bajo')+'"><b>'+esc(a.n)+'</b><small>SKU '+esc(a.sku)+' · '+_actQuedan(a)+' · '+(a.tipo==='sin'?_actCodTxt(a.cods):'cerca del mínimo')+' · '+hh(a.t)+'</small></li>'; }).join('');
   var tit=sin.length?_actTit(sin)+' · '+sin.length+(sin.length===1?' producto':' productos'):'Cerca del mínimo · '+bajo.length+(bajo.length===1?' producto':' productos');
-  var sub=sin.length?(tot?'Apagar '+tot+(tot===1?' código':' códigos')+' en Tada':'Ningún código activo por apagar')+(bajo.length?' · '+bajo.length+' cerca del mínimo':''):'Están a un paso del mínimo';
+  var sub=sin.length?(tot?'Desactivar '+tot+(tot===1?' código':' códigos')+' en Tada':'Ningún código activo por desactivar')+(bajo.length?' · '+bajo.length+' cerca del mínimo':''):'Están a un paso del mínimo';
   return '<section class="act-al'+(sin.length?'':' bajo')+'" id="act-al" role="alert"><div class="act-al-t"><b>'+tit+'</b><span>'+sub+'</span><span class="act-sp"></span>'+
     '<button type="button" class="btn btn-ghost btn-sm" onclick="actAlarmaVer()">Ver códigos</button><button type="button" class="btn btn-sm act-al-ok" onclick="actAlarmaCerrar()">Entendido</button></div><ul>'+li+(ACT.alarmas.length>6?'<li><small>y '+(ACT.alarmas.length-6)+' más</small></li>':'')+'</ul>'+
     '<div class="act-al-h" id="act-al-h" style="display:'+(ACT.sinAudio?'':'none')+'">El navegador bloqueó el sonido. Haz clic en cualquier parte de la página para activarlo.</div></section>';
 }
-function _actCodTxt(n){ return n?'apagar '+n+(n===1?' código':' códigos'):'ningún código activo por apagar'; }
+function _actCodTxt(n){ return n?'desactivar '+n+(n===1?' código':' códigos'):'ningún código activo por desactivar'; }
 function _actQuedan(a){ return a.need===undefined?'quedan '+a.u+' u.':(a.cant<=0?'sin stock':'quedan '+a.cant+' de '+a.need+(a.modo==='u'?' u.':' packs')); }
 function _actGalQuitar(){ var e=document.getElementById('act-gal'); if(e) e.remove(); }
 function _actGalMostrar(){
@@ -910,7 +918,7 @@ function _actGalMostrar(){
   if(!e){ e=document.createElement('div'); e.id='act-gal'; e.setAttribute('role','alert'); document.body.appendChild(e); }
   e.className=sin.length?'':'bajo';
   e.innerHTML='<div class="g-t"><b>'+(sin.length?_actTit(sin)+' · '+sin.length+(sin.length===1?' producto':' productos'):'Cerca del mínimo · '+bajo.length+(bajo.length===1?' producto':' productos'))+'</b><button type="button" class="g-x" aria-label="Cerrar aviso" onclick="actGalCerrar()">×</button></div>'+
-    '<div class="g-n">'+esc(a[0].n)+(a.length>1?' y '+(a.length-1)+' más':'')+'</div><small>'+_actQuedan(a[0])+(sin.length?(tot?' · apagar '+tot+(tot===1?' código':' códigos'):''):'')+'</small>'+
+    '<div class="g-n">'+esc(a[0].n)+(a.length>1?' y '+(a.length-1)+' más':'')+'</div><small>'+_actQuedan(a[0])+(sin.length?(tot?' · desactivar '+tot+(tot===1?' código':' códigos'):''):'')+'</small>'+
     '<button type="button" class="btn btn-sm act-al-ok" onclick="actGalVer()">Ver en Activación</button>';
 }
 function actGalCerrar(){ ACT.alarmas=[]; _actGalQuitar(); _actPendSync(); }
