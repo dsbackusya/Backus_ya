@@ -74,7 +74,7 @@ function iniciarTadaDesactivar(opts) {
   opts = opts || {};
   var LISTA = opts.lista || [];
   var ENC = opts.accion === 'encender', VERBO = ENC ? 'Activar' : 'Desactivar', FINAL = ENC ? 'true' : 'false';
-  var PAUSA = 900, ESPERA_BUSQUEDA = 7000, ESPERA_CAMBIO = 5000;
+  var PAUSA = 350, ESPERA_BUSQUEDA = 7000, ESPERA_CAMBIO = 5000;
 
   if (!/seller\.tadadelivery\.com\.pe$/.test(location.hostname)) {
     alert('Abre primero el Inventario de Tada (seller.tadadelivery.com.pe/v2/inventory).');
@@ -122,11 +122,15 @@ function iniciarTadaDesactivar(opts) {
     var inp = bu.inp, btn = bu.btn;
     var set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
     set.call(inp, consulta(desc)); inp.dispatchEvent(new Event('input', { bubbles: true, composed: true })); inp.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    var f0 = firma(), cambio = false, est = 0, t0 = Date.now();
     btn.click();
-    /* esperar a que la tabla termine de filtrar (la firma de las filas deja de cambiar) */
-    await pausa(700);
-    var f0 = firma(), est = 0, t0 = Date.now();
-    while (Date.now() - t0 < ESPERA_BUSQUEDA && est < 3) { await pausa(350); var f1 = firma(); if (f1 === f0) est++; else { est = 0; f0 = f1; } }
+    /* esperar a que la tabla termine de filtrar: primero a que cambie (o a que pasen 1,3 s si el resultado es el mismo)
+       y luego a que se mantenga igual dos sondeos seguidos; así no se pierde tiempo en esperas fijas */
+    while (Date.now() - t0 < ESPERA_BUSQUEDA) {
+      await pausa(220); var f1 = firma();
+      if (f1 !== f0) { cambio = true; f0 = f1; est = 0; }
+      else if (cambio || Date.now() - t0 > 1300) { if (++est >= 2) break; }
+    }
     return coincidencias(norm(desc));
   }
 
