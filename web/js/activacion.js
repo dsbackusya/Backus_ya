@@ -621,7 +621,7 @@ function _actForzarModal(keys,titulo,a){
   m.innerHTML='<div class="act-hc"><div class="act-hh"><b>'+(on?'Encender':'Apagar')+' por un motivo</b><button type="button" class="btn btn-ghost btn-sm" onclick="actForzarCerrar()">Cancelar</button></div><div class="act-tp">'+
     '<p><b>'+esc(titulo)+'</b></p><p class="act-tpn">'+(on?'Mientras esté encendido a mano, la app lo da por bueno aunque falte stock y aparecerá en <b>Encender</b> si sigue apagado en Tada.':'Mientras esté apagado a mano, la app nunca lo propondrá encender y aparecerá en <b>Apagar</b> si sigue activo en Tada.')+' Puedes quitarlo cuando quieras.</p>'+
     '<div class="act-mot" role="radiogroup" aria-label="Motivo">'+mots.map(function(t,i){ return '<label><input type="radio" name="act-mot" value="'+i+'"'+(i===0?' checked':'')+'><span>'+t+'</span></label>'; }).join('')+'<input class="inp" id="act-mot-o" type="text" maxlength="60" placeholder="Escribe el motivo" aria-label="Otro motivo" hidden></div>'+
-    '<div class="act-tpb"><button type="button" class="btn btn-primary" onclick="actForzarOk()">'+(on?'Encender a mano':'Apagar a mano')+'</button></div></div></div>';
+    '<div class="act-tpb"><button type="button" class="btn btn-primary" onclick="actForzarOk(true)">'+(on?'Encender en Tada':'Apagar en Tada')+'</button><button type="button" class="btn btn-ghost" onclick="actForzarOk(false)">Solo registrar en la app</button></div><p class="act-tpn"><small>«'+(on?'Encender':'Apagar')+' en Tada» deja la regla guardada y lleva el cambio a Tada con la extensión (o el script). «Solo registrar» no toca Tada.</small></p></div></div>';
   m._keys=keys; m._a=on?'on':'off'; m.onclick=function(e){ if(e.target===m) actForzarCerrar(); };
   m.addEventListener('change',function(e){ if(e.target&&e.target.name==='act-mot'){ var o=document.getElementById('act-mot-o'); o.hidden=+e.target.value!==mots.length-1; if(!o.hidden) o.focus(); } });
   document.body.appendChild(m);
@@ -632,12 +632,13 @@ function actForzarSel(a){
   if(!keys.length) return; _actForzarModal(keys,keys.length+(keys.length===1?' código seleccionado':' códigos seleccionados'),a);
 }
 function actForzarCerrar(){ var m=document.getElementById('act-fz'); if(m) m.remove(); }
-function actForzarOk(){
+function actForzarOk(aTada){
   var m=document.getElementById('act-fz'); if(!m) return; var on=m._a==='on', mots=on?ACT_MOT_ON:ACT_MOT_OFF, r=m.querySelector('input[name=act-mot]:checked'), i=r?+r.value:0, mot=mots[i];
   if(i===mots.length-1){ mot=(document.getElementById('act-mot-o').value||'').trim(); if(!mot){ document.getElementById('act-mot-o').focus(); return; } }
   var keys=m._keys||[], t=new Date().toISOString();
   keys.forEach(function(k){ ACT.forzar[k]={ a:on?'on':'off', m:mot, t:t, u:S.usuario||'' }; });
   _actGuardar('forzar',ACT.forzar); ACT.sel={}; actForzarCerrar(); _actCalcular(); _actLista(); _actFlash();
+  if(aTada){ actTadaAbrir({ keys:keys, acc:on?'encender':'apagar' }); return; }
   showToast(keys.length+(keys.length===1?' código':' códigos')+(on?' encendido':' apagado')+(keys.length===1?'':'s')+' a mano · '+mot+'. Los que siguen '+(on?'apagados':'activos')+' en Tada están en '+(on?'Encender':'Apagar')+'.','ok');
 }
 function actForzarQuitar(i){
@@ -693,10 +694,14 @@ function actObsoletoSel(){
 /* ── desactivar en Tada ──
    Con la extensión instalada: la app envía la lista, en Tada aparece un botón y al terminar el resultado vuelve solo.
    Sin extensión: se copia un script que se pega en la consola de Tada, y el resultado se pega aquí. */
-function _actTadaAcc(){ return ACT.filtro==='encender'?'encender':'apagar'; }
+function _actTadaAcc(){ return ACT._tadaOv?ACT._tadaOv.acc:(ACT.filtro==='encender'?'encender':'apagar'); }
 function _actTadaVerbo(){ return _actTadaAcc()==='encender'?'Activar':'Desactivar'; }
 function _actTadaBtnTxt(){ var n=Object.keys(ACT.sel).length, v=_actTadaVerbo(); return n?v+' en Tada · '+n+(n===1?' seleccionado':' seleccionados'):v+' en Tada · todos'; }
 function _actTadaLista(){
+  if(ACT._tadaOv){   /* lo que acaba de marcarse a mano: se lleva a Tada si todavía no coincide */
+    var ov=ACT._tadaOv, enc=ov.acc==='encender', ks={}; ov.keys.forEach(function(k){ ks[k]=1; });
+    return ACT.ev.filter(function(x){ return !x.r.obs&&ks[_actNorm(x.r.d)]&&(enc?x.r.on===false:x.r.on===true); });
+  }
   var haySel=Object.keys(ACT.sel).length>0;
   var enc=_actTadaAcc()==='encender';
   return _actVisibles().filter(function(x){ return enc?(x.v.accion==='encender'&&x.r.on===false):(x.v.accion==='apagar'&&x.r.on===true); }).filter(function(x){ return !ACT.recien[x.r.id]&&(!haySel||ACT.sel[x.r.id]); });
@@ -719,8 +724,10 @@ function _actTadaMensajes(){
   });
   window.postMessage({ tipo:'tada-ext-ping' },location.origin);
 }
-function actTadaAbrir(){
-  var l=_actTadaLista(), haySel=Object.keys(ACT.sel).length>0, ext=!!ACT.ext, V=_actTadaVerbo(); actTadaCerrar();
+function actTadaAbrir(ov){
+  actTadaCerrar(); ACT._tadaOv=ov&&ov.keys?ov:null;
+  var l=_actTadaLista(), haySel=!ACT._tadaOv&&Object.keys(ACT.sel).length>0, ext=!!ACT.ext, V=_actTadaVerbo();
+  if(ACT._tadaOv&&!l.length){ var enc0=ACT._tadaOv.acc==='encender'; ACT._tadaOv=null; showToast('Guardado. En Tada ya estaban '+(enc0?'encendidos':'apagados')+': no hay nada que cambiar.','ok'); return; }
   window.postMessage({ tipo:'tada-ext-ping' },location.origin);
   var m=document.createElement('div'); m.id='act-tada'; m.className='act-mod'; m.setAttribute('role','dialog'); m.setAttribute('aria-label',V+' en Tada');
   var cuerpo=ext
@@ -731,11 +738,12 @@ function actTadaAbrir(){
       '<div class="act-tpb"><button type="button" class="btn btn-ghost" id="act-tada-c" onclick="actTadaCopiar()"'+(l.length?'':' disabled')+'>Copiar script</button><small id="act-tada-m" role="status"></small></div>'+
       '<div class="act-tpr"><label for="act-tada-r">Al terminar, pulsa «Copiar resultado» en Tada y pégalo aquí:</label><textarea id="act-tada-r" rows="3" placeholder="Pega aquí el resultado"></textarea><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaResultado()">Marcar como desactivados</button></div></details>';
   m.innerHTML='<div class="act-hc"><div class="act-hh"><b>'+V+' en Tada</b><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaCerrar()">Cerrar</button></div><div class="act-tp">'+
-    '<p><b>'+l.length+(l.length===1?' código':' códigos')+'</b> '+(haySel?'seleccionados':'de la pestaña '+(V==='Activar'?'Encender':'Apagar'))+' ('+(V==='Activar'?'apagados en Tada y con stock suficiente':'activos en Tada y sin stock suficiente')+'). '+(haySel?'':'Para enviar solo algunos, cierra esta ventana y marca sus casillas; en Tada también podrás desmarcar los que no quieras.')+'</p>'+cuerpo+'</div></div>';
+    '<p><b>'+l.length+(l.length===1?' código':' códigos')+'</b> '+(ACT._tadaOv?(l.length===1?'marcado por ti':'marcados por ti'):haySel?(l.length===1?'seleccionado':'seleccionados'):'de la pestaña '+(V==='Activar'?'Encender':'Apagar'))+' ('+(V==='Activar'?'apagados en Tada y con stock suficiente':'activos en Tada y sin stock suficiente')+'). '+(haySel||ACT._tadaOv?'':'Para enviar solo algunos, cierra esta ventana y marca sus casillas; en Tada también podrás desmarcar los que no quieras.')+'</p>'+cuerpo+'</div></div>';
   m.onclick=function(e){ if(e.target===m) actTadaCerrar(); };
   document.body.appendChild(m);
+  if(ACT._tadaOv&&ext&&l.length) setTimeout(function(){ if(document.getElementById('act-tada')) actTadaEnviar(); },250);   /* con la extensión, se envía solo */
 }
-function actTadaCerrar(){ var m=document.getElementById('act-tada'); if(m) m.remove(); }
+function actTadaCerrar(){ var m=document.getElementById('act-tada'); if(m) m.remove(); ACT._tadaOv=null; }
 function actTadaEnviar(){
   var l=_actTadaLista(); if(!l.length) return;
   var men=document.getElementById('act-tada-m'); if(men) men.textContent='Enviando…';
