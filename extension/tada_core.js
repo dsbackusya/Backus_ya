@@ -237,6 +237,7 @@ function iniciarTadaDesactivar(opts) {
     }
     S.corriendo = false; limpiarBusqueda();
     if (modo === 'simular') S.paso = 2;
+    else if (solo1 && pendientes() === 0) { S.paso = 4; resumen(); }   /* la prueba ya cubrió todos los marcados: no queda nada por confirmar */
     else if (solo1) { S.paso = 3; aviso('Prueba lista: revisa en Tada que el producto quedó ' + (ENC ? '«En stock»' : '«Fuera de stock»') + '.'); }
     else if (!S.parar && pendientes() === 0) { S.paso = 4; resumen(); }
     $('tdx-prog').hidden = S.paso === 4; pintar();
