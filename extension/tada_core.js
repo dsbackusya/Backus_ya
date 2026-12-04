@@ -28,6 +28,10 @@ function tdxEstilos() {
     '.tdx .x{margin-left:auto;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--text3);transition:transform 140ms var(--eo),background-color 160ms var(--eo)}.tdx .x:active{transform:scale(.94)}',
     '@media (hover:hover) and (pointer:fine){.tdx .x:hover{background:var(--surface2);color:var(--text)}}',
     '.tdx .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 16px 12px}',
+    '.tdx .res .und{display:block;width:100%;min-height:44px;margin-top:10px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:inherit;font-weight:600;cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1),background-color 160ms ease-out}',
+    '.tdx .res .und[hidden]{display:none}',
+    '.tdx .res .und:active{transform:scale(.97)}',
+    '@media (hover:hover) and (pointer:fine){.tdx .res .und:hover{background:rgba(255,255,255,.1)}}',
     '.tdx .st{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--surface2);color:var(--text3);font-size:12px;border:1px solid transparent;transition:background-color 200ms var(--eo),color 200ms var(--eo),border-color 200ms var(--eo)}',
     '.tdx .st .d{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;font-size:10.5px;font-weight:700;background:var(--line2);color:var(--text2)}',
     '.tdx .st[data-s=actual]{color:var(--text);border-color:color-mix(in srgb,var(--accent) 60%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--surface2))}.tdx .st[data-s=actual] .d{background:var(--accent);color:#fff}',
@@ -181,7 +185,7 @@ function iniciarTadaDesactivar(opts) {
     '<div class="lista" id="tdx-lista" role="group" aria-label="Códigos"></div>' +
     '<div class="prog" id="tdx-prog" hidden aria-live="polite"><div class="t"><span class="tn" id="tdx-prog-t"></span><span class="tn" id="tdx-prog-p"></span></div><div class="r"><i id="tdx-prog-i"></i></div></div>' +
     '<div class="aviso" id="tdx-aviso" hidden role="alert"></div>' +
-    '<div class="res" id="tdx-res" hidden role="status"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tdx-res-t"></span></b><div class="cs" id="tdx-res-c"></div><small id="tdx-res-s"></small></div>' +
+    '<div class="res" id="tdx-res" hidden role="status"><b><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--on-soft)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="tdx-res-t"></span></b><div class="cs" id="tdx-res-c"></div><small id="tdx-res-s"></small><button type="button" class="und" data-a="deshacer" id="tdx-und" hidden></button></div>' +
     '<div class="pf"><button type="button" class="sec" data-a="parar" id="tdx-parar" hidden>Detener</button><button type="button" class="cta" id="tdx-cta"><i class="rel"></i><span id="tdx-cta-t"></span></button></div>' +
     '<div class="ayuda" id="tdx-ayuda"></div>';
   document.body.appendChild(p);
@@ -245,6 +249,17 @@ function iniciarTadaDesactivar(opts) {
     if (opts.alTerminar && (R[CAMB].length || R[YA].length)) { try { opts.alTerminar(R); enviado = true; } catch (e) { /* ignorar */ } }
     $('tdx-res-s').innerHTML = enviado ? 'Resultado enviado a la app: los códigos se marcan solos como ' + (ENC ? 'activados' : 'desactivados') + '.' : '<button type="button" data-a="copiar" style="color:var(--accent-soft);padding:6px 0">Copiar resultado para pegarlo en la app</button>';
     $('tdx-res').hidden = false;
+    /* deshacer: vuelve a dejar como estaban los códigos que esta extensión cambió (no los que «ya estaban») */
+    var cam = R[CAMB].slice(), u = $('tdx-und');
+    if (cam.length) {
+      u.textContent = 'Deshacer: volver a ' + (ENC ? 'apagar ' : 'encender ') + cam.length + (cam.length === 1 ? ' código' : ' códigos'); u.hidden = false;
+      u.onclick = function () {
+        if (S.corriendo) return;
+        var inv = ENC ? 'apagar' : 'encender';
+        iniciarTadaDesactivar({ lista: cam, accion: inv, auto: true, alTerminar: opts.alTerminar, alUltimo: opts.alUltimo, alCerrar: opts.alCerrar });
+      };
+      if (opts.alUltimo) { try { opts.alUltimo(cam, ENC ? 'encender' : 'apagar'); } catch (e) { /* ignorar */ } }
+    } else u.hidden = true;
     /* lo ya hecho sale de la lista guardada: no vuelve a aparecer en la pastilla */
     if (opts.alQuitar) { try { opts.alQuitar(LISTA.filter(function (d, i) { return S.est[i] !== 'hecho' && S.est[i] !== 'ya'; })); } catch (e) { /* ignorar */ } }
   }
@@ -303,6 +318,7 @@ function iniciarTadaDesactivar(opts) {
   window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm, p: p, ocupado: function () { return S.corriendo; } };
   pintar();
   void p.offsetWidth; p.dataset.abierto = 'true';   /* entra desde la esquina donde estaba el botón */
-  setTimeout(function () { try { cta.focus({ preventScroll: true }); } catch (e) { /* ignorar */ } }, 80);
+  if (opts.auto) setTimeout(function () { if (document.body.contains(p) && S.paso === 1 && !S.corriendo) cta.click(); }, 400);   /* deshacer: arranca solo */
+  else setTimeout(function () { try { cta.focus({ preventScroll: true }); } catch (e) { /* ignorar */ } }, 80);
   return window.__tadaDes;
 }
