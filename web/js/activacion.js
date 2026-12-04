@@ -367,9 +367,9 @@ function _actLista(){
   var h='<section class="sal2-pnl act-tb2" id="act-tb2"><div class="act-seg" role="group" aria-label="Estado">'+_actSegs(c).map(function(sg){ return '<button type="button" class="act-chip'+tono(sg[0])+(ACT.filtro===sg[0]?' on':'')+'" aria-pressed="'+(ACT.filtro===sg[0])+'" onclick="actFiltro(\''+sg[0]+'\')">'+sg[1]+' <i data-c="'+sg[0]+'">'+sg[2]+'</i></button>'; }).join('')+'</div>'+
     '<label class="act-srch"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="Buscar por descripción, SKU o producto…" aria-label="Buscar" autocomplete="off" value="'+esc(ACT.q)+'" oninput="actBuscarQ(this.value)"></label>'+
     _actFiltrosCM()+
-    (ACT.filtro==='apagar'&&c.apagar>0?'<button type="button" class="btn btn-primary act-tadab" onclick="actTadaAbrir()">Desactivar en Tada</button>':'')+
+    (ACT.filtro==='apagar'&&c.apagar>0?'<button type="button" class="btn btn-primary act-tadab" id="act-tadab" onclick="actTadaAbrir()">'+_actTadaBtnTxt()+'</button>':'')+
     '<span class="act-cnt" id="act-cnt">'+vis.length+' de '+c.todos+'</span>'+
-    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-o" onclick="actObsoletoSel()"></button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
+    '<div class="act-selbar" id="act-sel"><b id="act-sel-n"></b><span class="act-sp"></span><button type="button" class="btn btn-ghost btn-sm" onclick="actSelCancelar()">Cancelar</button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-o" onclick="actObsoletoSel()"></button><button type="button" class="btn btn-ghost btn-sm" id="act-sel-t" onclick="actTadaAbrir()">Desactivar en Tada</button><button type="button" class="btn btn-primary btn-sm" id="act-sel-b" onclick="actMarcarSel()"></button></div></section>'+
     ((ACT.filtro==='obs'||c.hay||c.falta)?'<div class="act-nota">'+(ACT.filtro==='obs'?'<b>Productos obsoletos:</b> ya no se venden. No entran en las propuestas de apagar o encender. Con «Restaurar» vuelven a la lista normal. Aplica a las tres sedes. ':'')+((c.hay||c.falta)?'<b>Esta sede aún no tiene el estado de Tada.</b> Cuando marques cada código como apagado o encendido aquí, se irá completando.':'')+'</div>':'')+
     '<div class="act-tb"><div class="act-th"><span class="act-k">'+(todoSel?'<input type="checkbox" class="act-chk" id="act-all" aria-label="Seleccionar todos" onchange="actSelTodos(this.checked)">':'')+'</span><span>Código de Tada</span><span>'+(ACT.filtro==='obs'?'Detalle':'Componentes y stock')+'</span><span></span></div><div id="act-rows">';
   vis.slice(0,ACT.max).forEach(function(x){ h+=_actFilaHtml(x); });
@@ -401,6 +401,8 @@ function _actSelUi(){
   bar.classList.toggle('on',n>0);
   var t=document.getElementById('act-sel-n'); if(t) t.textContent=n+(n===1?' seleccionado':' seleccionados');
   var b=document.getElementById('act-sel-b'); if(b){ b.style.display=(ACT.filtro==='apagar'||ACT.filtro==='encender')?'':'none'; b.textContent=ACT.filtro==='encender'?'Marcar como encendidos':'Marcar como apagados'; }
+  var tt=document.getElementById('act-sel-t'); if(tt) tt.style.display=ACT.filtro==='apagar'?'':'none';
+  var tb=document.getElementById('act-tadab'); if(tb) tb.textContent=_actTadaBtnTxt();
   var o=document.getElementById('act-sel-o'); if(o){ o.textContent=ACT.filtro==='obs'?'Restaurar':'Marcar obsoleto'; o.className='btn btn-sm '+(ACT.filtro==='obs'?'btn-primary':'btn-ghost'); }
   var all=document.getElementById('act-all'); if(all){ var tot=_actVisibles().filter(_actElegible).length; all.checked=n>0&&n>=tot; }
 }
@@ -617,6 +619,7 @@ function actObsoletoSel(){
 /* ── desactivar en Tada ──
    Con la extensión instalada: la app envía la lista, en Tada aparece un botón y al terminar el resultado vuelve solo.
    Sin extensión: se copia un script que se pega en la consola de Tada, y el resultado se pega aquí. */
+function _actTadaBtnTxt(){ var n=Object.keys(ACT.sel).length; return n?'Desactivar en Tada · '+n+(n===1?' seleccionado':' seleccionados'):'Desactivar en Tada · todos'; }
 function _actTadaLista(){
   var haySel=Object.keys(ACT.sel).length>0;
   return _actVisibles().filter(function(x){ return x.v.accion==='apagar'&&x.r.on===true&&!ACT.recien[x.r.id]&&(!haySel||ACT.sel[x.r.id]); });
@@ -651,7 +654,7 @@ function actTadaAbrir(){
       '<div class="act-tpb"><button type="button" class="btn btn-ghost" id="act-tada-c" onclick="actTadaCopiar()"'+(l.length?'':' disabled')+'>Copiar script</button><small id="act-tada-m" role="status"></small></div>'+
       '<div class="act-tpr"><label for="act-tada-r">Al terminar, pulsa «Copiar resultado» en Tada y pégalo aquí:</label><textarea id="act-tada-r" rows="3" placeholder="Pega aquí el resultado"></textarea><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaResultado()">Marcar como desactivados</button></div></details>';
   m.innerHTML='<div class="act-hc"><div class="act-hh"><b>Desactivar en Tada</b><button type="button" class="btn btn-ghost btn-sm" onclick="actTadaCerrar()">Cerrar</button></div><div class="act-tp">'+
-    '<p><b>'+l.length+(l.length===1?' código':' códigos')+'</b> '+(haySel?'seleccionados':'de la pestaña Apagar')+' (activos en Tada y sin stock suficiente).</p>'+cuerpo+'</div></div>';
+    '<p><b>'+l.length+(l.length===1?' código':' códigos')+'</b> '+(haySel?'seleccionados':'de la pestaña Apagar')+' (activos en Tada y sin stock suficiente). '+(haySel?'':'Para enviar solo algunos, cierra esta ventana y marca sus casillas; en Tada también podrás desmarcar los que no quieras.')+'</p>'+cuerpo+'</div></div>';
   m.onclick=function(e){ if(e.target===m) actTadaCerrar(); };
   document.body.appendChild(m);
 }

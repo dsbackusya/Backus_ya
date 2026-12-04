@@ -105,27 +105,34 @@ function iniciarTadaDesactivar(opts) {
   p.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;width:400px;max-height:84vh;display:flex;flex-direction:column;gap:8px;font:13px/1.4 system-ui,sans-serif;background:#141418;color:#eee;border:1px solid #6d5ef0;border-radius:14px;padding:14px;box-shadow:0 16px 40px rgba(0,0,0,.45)';
   var bs = 'border:0;border-radius:9px;padding:9px 12px;font:600 12px system-ui;cursor:pointer;color:#fff;background:#3a3a45';
   p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:14px">Desactivar en Tada</b><button data-a="cerrar" style="' + bs + ';padding:5px 9px">×</button></div>' +
-    '<div style="color:#b9b9c6">' + LISTA.length + (LISTA.length === 1 ? ' código' : ' códigos') + ' de la app. Empieza con «Simular»: no cambia nada.</div>' +
-    '<div style="display:flex;gap:6px;flex-wrap:wrap"><button data-a="simular" style="' + bs + '">Simular</button><button data-a="uno" style="' + bs + ';background:#6d5ef0">Desactivar 1 de prueba</button><button data-a="todos" style="' + bs + ';background:#d6454a">Desactivar todos</button><button data-a="parar" style="' + bs + '">Detener</button></div>' +
+    '<div style="color:#b9b9c6">Marca los códigos que quieres desactivar. Empieza con «Simular»: no cambia nada.</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;color:#b9b9c6"><button data-a="marcar" style="' + bs + ';padding:5px 9px;font-weight:500">Marcar todos</button><button data-a="quitar" style="' + bs + ';padding:5px 9px;font-weight:500">Quitar todos</button><span id="tada-des-n" style="margin-left:auto"></span></div>' +
+    '<div id="tada-des-lista" style="overflow:auto;max-height:22vh;background:#0c0c10;border-radius:9px;padding:6px 8px">' + LISTA.map(function (d, i) { return '<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;cursor:pointer;font-size:12px"><input type="checkbox" data-i="' + i + '" checked style="margin-top:2px;accent-color:#6d5ef0"><span></span></label>'; }).join('') + '</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap"><button data-a="simular" style="' + bs + '">Simular</button><button data-a="uno" style="' + bs + ';background:#6d5ef0">Desactivar 1 de prueba</button><button data-a="todos" style="' + bs + ';background:#d6454a" id="tada-des-b-todos">Desactivar marcados</button><button data-a="parar" style="' + bs + '">Detener</button></div>' +
     '<div id="tada-des-prog" style="color:#b9b9c6"></div>' +
     '<div id="tada-des-log" style="overflow:auto;flex:1;min-height:80px;max-height:44vh;background:#0c0c10;border-radius:9px;padding:8px;font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap"></div>' +
     '<button data-a="copiar" style="' + bs + ';display:none" id="tada-des-copiar">Copiar resultado (para pegarlo en la app)</button>';
   document.body.appendChild(p);
   var log = p.querySelector('#tada-des-log'), prog = p.querySelector('#tada-des-prog');
+  Array.prototype.forEach.call(p.querySelectorAll('#tada-des-lista label span'), function (sp, i) { sp.textContent = LISTA[i]; });
+  function activos() { var on = {}; Array.prototype.forEach.call(p.querySelectorAll('#tada-des-lista input'), function (c) { if (c.checked) on[c.getAttribute('data-i')] = true; }); return LISTA.filter(function (d, i) { return on[i]; }); }
+  function cuenta() { var n = activos().length; p.querySelector('#tada-des-n').textContent = n + ' de ' + LISTA.length + ' marcados'; p.querySelector('#tada-des-b-todos').textContent = 'Desactivar ' + (n === LISTA.length ? 'todos' : 'marcados (' + n + ')'); }
+  cuenta();
   function linea(t, c) { var d = document.createElement('div'); d.textContent = t; if (c) d.style.color = c; log.appendChild(d); log.scrollTop = log.scrollHeight; }
   var ETQ = { apagado: ['✓ apagado', '#5ad19a'], ya_apagado: ['• ya estaba apagado', '#9aa'], se_apagaria: ['→ se apagaría', '#f2b04b'], no_encontrado: ['✗ no encontrado en Tada', '#ff8a9b'], duplicado: ['✗ duplicado, no se toca', '#ff8a9b'], sin_confirmar: ['✗ no se confirmó el cambio', '#ff8a9b'], popup_desconocido: ['✗ ventana desconocida', '#ff8a9b'], error: ['✗ error', '#ff8a9b'] };
 
   async function correr(modo, maxAplicados) {
     if (estado.corriendo) return;
-    if (!LISTA.length) { linea('La lista está vacía.', '#ff8a9b'); return; }
-    if (modo === 'aplicar' && maxAplicados !== 1 && !confirm('Se van a DESACTIVAR hasta ' + LISTA.length + ' productos en Tada.\n\n¿Seguir?')) return;
+    var L = activos();
+    if (!L.length) { linea('No hay códigos marcados.', '#ff8a9b'); return; }
+    if (modo === 'aplicar' && maxAplicados !== 1 && !confirm('Se van a DESACTIVAR hasta ' + L.length + ' productos en Tada.\n\n¿Seguir?')) return;
     estado.corriendo = true; estado.parar = false; estado.res = { version: 1, fecha: new Date().toISOString(), modo: modo, apagados: [], yaApagados: [], noEncontrados: [], otros: [] };
     linea('── ' + (modo === 'simular' ? 'Simulación' : 'Desactivando') + ' ──', '#b5a5fa');
     var aplicados = 0;
-    for (var i = 0; i < LISTA.length; i++) {
+    for (var i = 0; i < L.length; i++) {
       if (estado.parar) { linea('Detenido.', '#f2b04b'); break; }
-      prog.textContent = 'Procesando ' + (i + 1) + ' de ' + LISTA.length;
-      var d = LISTA[i], r;
+      prog.textContent = 'Procesando ' + (i + 1) + ' de ' + L.length;
+      var d = L[i], r;
       try { r = await procesar(d, modo); } catch (e) { r = { r: 'error', d: e.message }; }
       var et = ETQ[r.r] || [r.r, '#eee'];
       linea(et[0] + ' · ' + d + (r.d ? ' (' + r.d + ')' : ''), et[1]);
@@ -155,8 +162,10 @@ function iniciarTadaDesactivar(opts) {
   p.addEventListener('click', function (e) {
     var a = e.target && e.target.getAttribute && e.target.getAttribute('data-a'); if (!a) return;
     if (a === 'cerrar') cerrar(); else if (a === 'parar') estado.parar = true;
+    else if (a === 'marcar' || a === 'quitar') { Array.prototype.forEach.call(p.querySelectorAll('#tada-des-lista input'), function (c) { c.checked = a === 'marcar'; }); cuenta(); }
     else if (a === 'simular') correr('simular'); else if (a === 'uno') correr('aplicar', 1); else if (a === 'todos') correr('aplicar'); else if (a === 'copiar') copiar();
   });
+  p.addEventListener('change', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-i') !== null) cuenta(); });
   window.__tadaDes = { cerrar: cerrar, procesar: procesar, norm: norm };
   linea('Listo. Primero pulsa «Simular».', '#b9b9c6');
   return window.__tadaDes;
