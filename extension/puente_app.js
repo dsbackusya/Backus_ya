@@ -16,7 +16,7 @@
     if (d.tipo === 'tada-ext-ping') aviso();
     else if (d.tipo === 'tada-ext-lista') {
       var l = Array.isArray(d.lista) ? d.lista.filter(function (x) { return typeof x === 'string' && x.length > 0 && x.length <= 300; }).slice(0, 3000) : [];
-      chrome.storage.local.set({ lista: l, listaTs: Date.now() }, function () { window.postMessage({ tipo: 'tada-ext-lista-ok', n: l.length }, origen); });
+      chrome.storage.local.set({ lista: l, accion: d.accion === 'encender' ? 'encender' : 'apagar', listaTs: Date.now() }, function () { window.postMessage({ tipo: 'tada-ext-lista-ok', n: l.length }, origen); });
     } else if (d.tipo === 'tada-ext-resultado-ok') chrome.storage.local.remove('resultado');
   });
   /* el resultado llega cuando termina de desactivar en la pestaña de Tada; si la app estaba cerrada, se entrega al abrirla */

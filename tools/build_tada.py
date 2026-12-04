@@ -18,9 +18,9 @@ script = (
     "   Se pega en la consola del navegador (F12) estando en https://seller.tadadelivery.com.pe/v2/inventory con la sesión iniciada.\n"
     "   No guarda ni pide contraseñas. Empieza siempre con «Simular», que no cambia nada. */\n"
     "(function () {\n"
-    "  var LISTA = /*__LISTA__*/[];\n"
+    "  var LISTA = /*__LISTA__*/[];\n  var ACCION = /*__ACCION__*/'apagar';\n"
     + nucleo +
-    "\n  iniciarTadaDesactivar({ lista: LISTA });\n"
+    "\n  iniciarTadaDesactivar({ lista: LISTA, accion: ACCION });\n"
     "})();\n"
 )
 with open(os.path.join(SALIDA, 'tada_desactivar.js'), 'w', encoding='utf-8', newline='\n') as f:
