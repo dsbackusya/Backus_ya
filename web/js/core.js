@@ -325,6 +325,7 @@ function initApp(){
   _startSessionPing();
   _salVivoIniciar();
   _backIniciar();
+  if(S.rol==='store'&&typeof actVigilarIniciar==='function') actVigilarIniciar();
   var esAdmin=S.rol==='admin'||S.rol==='invitado';
   document.querySelectorAll('.sb-store-only').forEach(function(el){ el.style.display=esAdmin?'none':''; });
   document.querySelectorAll('.sb-admin-only').forEach(function(el){ el.style.display=esAdmin?'':'none'; });
