@@ -9,7 +9,7 @@
    Lo que se carga y se edita queda guardado en este navegador, por sede.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
-var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, alarmas:[], sonido:true, cfg:{ sonido:true, voz:true, notif:false, insistir:true, previo:true }, hist:[], umbralU:{}, modo:{}, modoSku:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
+var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, alarmas:[], sonido:true, cfg:{ sonido:true, voz:true, notif:false, insistir:true, previo:true }, hist:[], umbralU:{}, modo:{}, modoSku:{}, minSku:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
 var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|gorra|wasska|bowl|sticker|chelerit/i;
 
 /* ── almacenamiento local, por sede ── */
@@ -105,7 +105,7 @@ function _actEvaluar(row){
     if(!c.sku){ sin++; return; }
     var s=ACT.stk[c.sku]; c.cat=s?s.cat:''; c.desc=s?s.desc:''; c.enStock=!!s;
     if(!s){ sin++; c.noStock=true; return; }   // el SKU del Maestro no existe en el stock de la sede (ej. «CAJA»): se revisa a mano
-    c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.modo=_actModo(c.cat,c.sku); c.need=_actNeed(c.cat,c.modo); c.cant=c.modo==='u'?c.units:c.packs; c.ok=c.cant>=c.need&&c.units>=(c.factor||1);
+    c.units=s?Math.max(0,s.stock):0; c.marca=s?s.marca:''; c.pk=s?s.pk:1; c.packs=Math.floor(c.units/c.pk); /* solo packs completos: un pack incompleto cuenta 0 */ c.modo=_actModo(c.cat,c.sku); c.propio=ACT.minSku[c.sku]!==undefined; c.need=c.propio?ACT.minSku[c.sku]:_actNeed(c.cat,c.modo); c.cant=c.modo==='u'?c.units:c.packs; c.ok=c.cant>=c.need&&c.units>=(c.factor||1);
     if(!c.ok) falta.push(c);
   });
   var ok=!falta.length, on=row.on===true, accion;
@@ -144,7 +144,7 @@ function loadActivacion(silent){
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
     if(res.tc&&res.tc.ok&&res.tc.filas.length){ ACT.tada=res.tc.filas; ACT.fechaDb=res.tc.fecha||''; }
-    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.modoSku=_actLeer('modosku',{})||{}; _actCfgCargar(); ACT.ign=!!_actLeer('ign',false);
+    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.modoSku=_actLeer('modosku',{})||{}; ACT.minSku=_actLeer('minsku',{})||{}; _actCfgCargar(); ACT.ign=!!_actLeer('ign',false);
     ACT.max=120; ACT.incl=false;
     if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
       fetch('data/tada_inventario.json').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.json(); })
@@ -215,11 +215,14 @@ function _actProdRows(k){
   if(!l.length) return '<div class="act-pr-v">Ningún producto con ese texto.</div>';
   return l.map(function(p){
     var o=ACT.modoSku[p.sku]||'a', bt=function(v,t){ return '<button type="button" class="'+(o===v?'on':'')+'" aria-pressed="'+(o===v)+'" onclick="actModoSku(this,\''+v+'\')">'+t+'</button>'; };
-    return '<div class="act-pr" data-sku="'+esc(p.sku)+'"><div class="n">'+esc(p.n)+'<small>SKU '+esc(p.sku)+' · stock '+p.u+' u. · pack de '+p.pk+'</small></div><div class="act-md sm" role="group" aria-label="Medir en">'+bt('a','Auto')+bt('p','Packs')+bt('u','Unid.')+'</div></div>';
+    var propio=ACT.minSku[p.sku]!==undefined, mn=propio?ACT.minSku[p.sku]:_actNeed(k,_actModo(k,p.sku));
+    return '<div class="act-pr" data-sku="'+esc(p.sku)+'"><div class="n">'+esc(p.n)+'<small>SKU '+esc(p.sku)+' · stock '+p.u+' u. · pack de '+p.pk+'</small></div>'+
+      '<div class="act-pc"><div class="act-pmin"><span class="l">Mín.</span><div class="act-step sm"><button type="button" aria-label="Menos" onclick="actMinSku(this,-1)">−</button><output'+(propio?'':' class="auto"')+'>'+mn+'</output><button type="button" aria-label="Más" onclick="actMinSku(this,1)">+</button></div><button type="button" class="act-pmr" title="Volver al mínimo de la categoría" onclick="actMinSkuAuto(this)"'+(propio?'':' hidden')+'>auto</button></div>'+
+      '<div class="act-md sm" role="group" aria-label="Medir en">'+bt('a','Auto')+bt('p','Packs')+bt('u','Unid.')+'</div></div></div>';
   }).join('');
 }
 function _actProdsHtml(k){
-  return '<div class="act-pr-h"><input class="inp" type="search" placeholder="Buscar producto de '+esc(k)+'…" aria-label="Buscar producto" value="'+esc(ACT.pq[k]||'')+'" oninput="actProdQ(this,this.value)"><small>Auto sigue a la categoría ('+(_actModo(k)==='u'?'Unid.':'Packs')+'). Mínimo en packs: <b>'+_actNeed(k,'p')+'</b> · en unidades: <b>'+_actNeed(k,'u')+'</b></small></div><div class="act-pr-l">'+_actProdRows(k)+'</div>';
+  return '<div class="act-pr-h"><input class="inp" type="search" placeholder="Buscar producto de '+esc(k)+'…" aria-label="Buscar producto" value="'+esc(ACT.pq[k]||'')+'" oninput="actProdQ(this,this.value)"><small>Auto sigue a la categoría ('+(_actModo(k)==='u'?'Unid.':'Packs')+'). Mínimo de la categoría en packs: <b>'+_actNeed(k,'p')+'</b> · en unidades: <b>'+_actNeed(k,'u')+'</b>. Cada producto puede tener su propio <b>Mín.</b> (por ejemplo 1 para los de poca salida).</small></div><div class="act-pr-l">'+_actProdRows(k)+'</div>';
 }
 function actProdTog(btn){ var k=btn.closest('.act-cat').getAttribute('data-k'); ACT.catProd[k]=!ACT.catProd[k]; renderActivacion(); }
 function actProdQ(inp,v){ var w=inp.closest('.act-prods'), k=w.getAttribute('data-k'); ACT.pq[k]=v; w.querySelector('.act-pr-l').innerHTML=_actProdRows(k); }
@@ -228,16 +231,35 @@ function actModoSku(btn,m){
   if(m==='a') delete ACT.modoSku[sku]; else ACT.modoSku[sku]=m;
   _actGuardar('modosku',ACT.modoSku); _actCalcular();
   Array.prototype.forEach.call(w.querySelectorAll('.act-md button'),function(b,i){ var on=['a','p','u'][i]===m; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); });
-  var pb=btn.closest('.act-prods').previousElementSibling.querySelector('.act-pb'), np=_actProdsCat(k).filter(function(q){ return ACT.modoSku[q.sku]; }).length;
+  _actMinSkuUi(w,k,sku); _actLista(); _actFlash();
+}
+function _actProdsN(k){ return _actProdsCat(k).filter(function(q){ return ACT.modoSku[q.sku]||ACT.minSku[q.sku]!==undefined; }).length; }
+/* refresca el mínimo mostrado en la fila y la insignia del botón «Productos» */
+function _actMinSkuUi(w,k,sku){
+  var propio=ACT.minSku[sku]!==undefined, o=w.querySelector('.act-pmin output'), r=w.querySelector('.act-pmr');
+  if(o){ o.textContent=propio?ACT.minSku[sku]:_actNeed(k,_actModo(k,sku)); o.classList.toggle('auto',!propio); }
+  if(r) r.hidden=!propio;
+  var host=w.closest('.act-prods'), pb=host&&host.previousElementSibling&&host.previousElementSibling.querySelector('.act-pb'), np=_actProdsN(k);
   if(pb) pb.innerHTML='Productos'+(np?' <i>'+np+'</i>':'');
-  _actLista(); _actFlash();
+}
+/* mínimo propio de un producto (en su modo: packs o unidades); «auto» vuelve al de la categoría */
+function actMinSku(btn,d){
+  var w=btn.closest('.act-pr'), k=btn.closest('.act-prods').getAttribute('data-k'), sku=w.getAttribute('data-sku');
+  var cur=ACT.minSku[sku]!==undefined?ACT.minSku[sku]:_actNeed(k,_actModo(k,sku));
+  ACT.minSku[sku]=Math.max(0,Math.min(99,cur+d)); _actGuardar('minsku',ACT.minSku); _actCalcular();
+  _actMinSkuUi(w,k,sku); _actLista(); _actFlash();
+}
+function actMinSkuAuto(btn){
+  var w=btn.closest('.act-pr'), k=btn.closest('.act-prods').getAttribute('data-k'), sku=w.getAttribute('data-sku');
+  delete ACT.minSku[sku]; _actGuardar('minsku',ACT.minSku); _actCalcular();
+  _actMinSkuUi(w,k,sku); _actLista(); _actFlash();
 }
 function _actTopHtml(){
   var tienda=_actSede(), todas=ACT.tada||[], vivas=todas.filter(function(r){ return !r.obs; }), n=vivas.length, nobs=todas.length-n, cc=_actCatCuentas();
   var act=vivas.filter(function(r){ return r.on===true; }).length, apa=vivas.filter(function(r){ return r.on===false; }).length, sd=n-act-apa;
   var meta=n?'<span><em>'+n+'</em> códigos</span>'+(sd===n?'<span>Estado en Tada: sin dato</span>':'<span><em>'+act+'</em> activos en Tada</span><span><em>'+apa+'</em> apagados</span>')+(nobs?'<span><em>'+nobs+'</em> obsoletos</span>':''):'<span>Aún no hay lista. Sube el CSV o Excel con las columnas «Descripcion en Tada» y «Estado en Tada».</span>';
-  var otras=Object.keys(cc.cat).filter(function(k){ return k!=='CERVEZAS'; }).sort(function(a,b){ return cc.cat[b]-cc.cat[a]; });
-  var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; var np=_actProdsCat(k).filter(function(q){ return ACT.modoSku[q.sku]; }).length, ab=!!ACT.catProd[k]; return '<div class="act-cat" data-k="'+esc(k)+'"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small><button type="button" class="act-pb'+(ab?' on':'')+'" aria-expanded="'+ab+'" onclick="actProdTog(this)">Productos'+(np?' <i>'+np+'</i>':'')+'</button>'+_actModoHtml(k)+_actStepHtml(k,_actNeed(k),true)+'</div>'+(ab?'<div class="act-prods" data-k="'+esc(k)+'">'+_actProdsHtml(k)+'</div>':''); }).join('');
+  var otras=Object.keys(cc.cat).sort(function(a,b){ return a==='CERVEZAS'?-1:b==='CERVEZAS'?1:cc.cat[b]-cc.cat[a]; });   /* Cervezas también tiene su lista de productos (su regla se edita arriba) */
+  var filas=otras.map(function(k){ var ex=ACT.umbral[k]!==undefined; var np=_actProdsN(k), ab=!!ACT.catProd[k]; return '<div class="act-cat" data-k="'+esc(k)+'"><span>'+esc(k)+'</span><small>'+cc.cat[k]+(cc.cat[k]===1?' código':' códigos')+'</small><button type="button" class="act-pb'+(ab?' on':'')+'" aria-expanded="'+ab+'" onclick="actProdTog(this)">Productos'+(np?' <i>'+np+'</i>':'')+'</button>'+(k==='CERVEZAS'?'<span class="act-cv">su regla está arriba</span><span></span>':_actModoHtml(k)+_actStepHtml(k,_actNeed(k),true))+'</div>'+(ab?'<div class="act-prods" data-k="'+esc(k)+'">'+_actProdsHtml(k)+'</div>':''); }).join('');
   var reg=_actRegalosN();
   return _actAlarmaHtml()+'<section class="sal2-pnl act-strip" aria-label="Lista de Tada"><div class="act-ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>'+
       '<div class="act-st"><div><b>Lista de Tada</b> · '+esc(tienda)+'</div><div class="act-meta">'+meta+'</div></div>'+
@@ -437,7 +459,7 @@ function _actCompHtml(c){
   if(c.ign) return '<div class="act-cp ig"><span class="n">'+esc(c.txt)+'</span><em>'+(c.auto?'Regalo, ignorado':'Ignorado')+'</em></div>';
   if(!c.sku) return '<div class="act-cp sn"><span class="n">'+esc(c.txt)+'</span><em class="w">Sin SKU · Edita para asignarlo</em></div>';
   if(c.noStock) return '<div class="act-cp sn"><span class="n">'+esc(c.bees||c.txt)+'</span><em class="w">SKU '+esc(c.sku)+' fuera del stock · Edita</em></div>';
-  var f=c.need>0?Math.min(c.cant/c.need,1):1, tag=c.tipo==='aprox'?'aprox.':c.tipo==='manual'?'manual':'';
+  var f=c.need>0?Math.min(c.cant/c.need,1):1, tag=(c.tipo==='aprox'?'aprox.':c.tipo==='manual'?'manual':'')+(c.propio?((c.tipo==='aprox'||c.tipo==='manual')?' · ':'')+'mín. propio':'');
   return '<div class="act-cp '+(c.ok?'ok':'no')+'" title="SKU '+esc(c.sku)+' · stock '+c.units+' u. · pack de '+c.pk+' u. · el código pide '+c.factor+' u."><span class="n">'+esc(c.desc||c.bees||c.txt)+(tag?'<small>'+tag+'</small>':'')+'</span><span class="t"><i style="transform:scaleX('+f+')"></i></span><em>'+(c.modo==='u'?c.units+' / '+c.need+' u.':_actFmtP(c.packs)+' / '+c.need+' packs')+'<small>'+(c.modo==='u'?'por unidades':c.units+' u. · pack de '+c.pk)+'</small></em></div>';
 }
 function actFiltro(f){ ACT.filtro=f; ACT.recien={}; ACT.sel={}; ACT.max=120; _actLista(); }
