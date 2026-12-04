@@ -618,7 +618,13 @@ function actAgregarComp(){
   var d=document.createElement('div'); d.innerHTML=m._fila({ txt:'(agregado a mano)', pk:'', sku:'', factor:1, extra:true });
   host.appendChild(d.firstChild);
 }
-function actCerrarEd(){ var m=document.getElementById('act-mod'); if(m) m.remove(); ACT.edit=null; }
+/* los modales se cierran con una salida corta (más rápida que la entrada); se les quitan los id al instante para que uno nuevo no choque con el que se va */
+function _actModSalir(m){
+  if(!m) return;
+  m.removeAttribute('id'); Array.prototype.forEach.call(m.querySelectorAll('[id]'),function(e){ e.removeAttribute('id'); });
+  m.classList.add('out'); setTimeout(function(){ if(m.parentNode) m.parentNode.removeChild(m); },170);
+}
+function actCerrarEd(){ _actModSalir(document.getElementById('act-mod')); ACT.edit=null; }
 function actGuardarEd(){
   var x=ACT.ev[ACT.edit]; if(!x) return;
   var c={}, extra=[], bad='';
@@ -657,7 +663,7 @@ function actForzarSel(a){
   var ids=Object.keys(ACT.sel).map(Number); var keys=ACT.ev.filter(function(x){ return !x.r.obs&&ids.indexOf(x.r.id)>=0; }).map(function(x){ return _actNorm(x.r.d); });
   if(!keys.length) return; _actForzarModal(keys,keys.length+(keys.length===1?' código seleccionado':' códigos seleccionados'),a);
 }
-function actForzarCerrar(){ var m=document.getElementById('act-fz'); if(m) m.remove(); }
+function actForzarCerrar(){ _actModSalir(document.getElementById('act-fz')); }
 function actForzarOk(aTada){
   var m=document.getElementById('act-fz'); if(!m) return; var on=m._a==='on', mots=on?ACT_MOT_ON:ACT_MOT_OFF, r=m.querySelector('input[name=act-mot]:checked'), i=r?+r.value:0, mot=mots[i];
   if(i===mots.length-1){ mot=(document.getElementById('act-mot-o').value||'').trim(); if(!mot){ document.getElementById('act-mot-o').focus(); return; } }
@@ -772,7 +778,7 @@ function actTadaAbrir(ov){
   document.body.appendChild(m);
   if(ACT._tadaOv&&ext&&l.length) setTimeout(function(){ if(document.getElementById('act-tada')) actTadaEnviar(); },250);   /* con la extensión, se envía solo */
 }
-function actTadaCerrar(){ var m=document.getElementById('act-tada'); if(m) m.remove(); ACT._tadaOv=null; }
+function actTadaCerrar(){ _actModSalir(document.getElementById('act-tada')); ACT._tadaOv=null; }
 function actTadaEnviar(){
   var l=_actTadaLista(), men=document.getElementById('act-tada-m');
   if(!l.length){ if(men) men.textContent='No hay códigos para enviar con lo que está marcado o filtrado.'; return; }
@@ -1125,7 +1131,7 @@ function actHist(){
   m.onclick=function(e){ if(e.target===m) actHistCerrar(); };
   document.body.appendChild(m);
 }
-function actHistCerrar(){ var m=document.getElementById('act-hist'); if(m) m.remove(); }
+function actHistCerrar(){ _actModSalir(document.getElementById('act-hist')); }
 function actHistBorrar(){ ACT.hist=[]; _actGuardar('hist',ACT.hist); actHist(); }
 
 /* estado por SKU según el stock (sin contar el factor del combo): sirve para saber cuál acaba de quedarse sin stock o cerca del mínimo */

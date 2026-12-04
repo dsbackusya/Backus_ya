@@ -5332,3 +5332,19 @@ tr.an-act td{background:rgba(123,97,239,.12) !important}
 .act-mot label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}.act-mot input[type=radio]{accent-color:var(--accent)}.act-mot .inp{margin-top:2px}
 @media (prefers-reduced-motion:reduce){.act-mot label{transition:none}}
 .act-fo.on{border-color:color-mix(in srgb,#5AD19A 55%,transparent);background:color-mix(in srgb,#5AD19A 12%,transparent);color:#5AD19A}
+
+/* ── pulido (Activación y botones en general) ──
+   · todos los botones responden al toque; · sin «hover pegado» en pantallas táctiles; · los modales salen más rápido de lo que entran */
+.btn{transition:background .15s,border-color .15s,color .15s,opacity .15s,transform 160ms cubic-bezier(.23,1,.32,1)}
+.btn:active:not(:disabled){transform:scale(.97)}
+.act-chip,.act-menu button,.stk-sb{transition:background-color 140ms cubic-bezier(.23,1,.32,1),color 140ms cubic-bezier(.23,1,.32,1),transform 140ms cubic-bezier(.23,1,.32,1)}
+.act-chip:active,.act-menu button:active,.stk-sb:active{transform:scale(.97)}
+.act-mod.out{pointer-events:none;background-color:rgba(0,0,0,0);transition-duration:150ms}
+.act-mod.out .act-hc,.act-mod.out .act-mb{opacity:0;transform:scale(.97);transition-duration:150ms;transition-timing-function:cubic-bezier(.23,1,.32,1)}
+@media (hover:none){
+  .btn-ghost:hover{background:var(--surface2)!important;border-color:var(--border)!important;color:var(--text2)!important}
+  .btn-primary:hover:not(:disabled){background:var(--accent)!important;border-color:var(--accent)!important}
+  .btn-danger:hover{background:transparent;border-color:var(--danger-border)}
+}
+@media (pointer:coarse){.act-chk{width:22px;height:22px}}
+@media (prefers-reduced-motion:reduce){.btn,.act-chip,.act-menu button,.stk-sb{transition:background-color .15s,color .15s,border-color .15s,opacity .15s}.btn:active:not(:disabled),.act-chip:active,.act-menu button:active,.stk-sb:active{transform:none}.act-mod.out .act-hc,.act-mod.out .act-mb{transform:none}}
