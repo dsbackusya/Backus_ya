@@ -1121,6 +1121,20 @@
     if (!r.data.length) return { ok: false, error: 'No se pudo actualizar (sin permiso o el código ya no existe).' };
     return { ok: true, cuando: r.data[0].estado_actualizado_en || '' };
   });
+  // Reglas de Activacion de codigos compartidas por sede (minimos, modos, forzados, ediciones): todas las PCs de la tienda ven lo mismo.
+  API.getTadaReglas = guard(async function (p) {
+    var sede = exigirSede(p, null);
+    var r = await sb.from('tada_reglas').select('clave,valor').eq('sede_id', sede);
+    if (r.error) throw r.error;
+    var o = {}; (r.data || []).forEach(function (x) { o[x.clave] = x.valor; });
+    return { ok: true, reglas: o };
+  });
+  API.guardarTadaRegla = guard(async function (p, clave, valor) {
+    var sede = exigirSede(p, null);
+    var r = await sb.from('tada_reglas').upsert({ sede_id: sede, clave: String(clave), valor: valor, actualizado_en: new Date().toISOString(), actualizado_por: p.usuario }, { onConflict: 'sede_id,clave' });
+    if (r.error) throw r.error;
+    return { ok: true };
+  });
   // Agrega productos nuevos al catalogo de Tada (en las 3 sedes) sin tocar los que ya estan.
   // Producto obsoleto (ya no se vende): se marca por descripcion en las 3 sedes; reversible.
   API.marcarTadaObsoleto = guard(async function (p, id, obsoleto) {
@@ -1718,7 +1732,7 @@
     },
     // Tiempo real para Activacion de codigos (canal propio, no interfiere con el de Salidas):
     // onStock = cambio en ventas, entradas, mermas o conteos de la sede; onCatalogo = cambio en el catalogo de Tada de la sede.
-    activacion: async function (onStock, onCatalogo, onEstado, onReconectar) {
+    activacion: async function (onStock, onCatalogo, onEstado, onReconectar, onReglas) {
       if (_rt.actCanal) { try { sb.removeChannel(_rt.actCanal); } catch (e) { /* ignorar */ } _rt.actCanal = null; }
       var p = await contexto();
       if (!p || p.rol !== 'store') return;
@@ -1729,6 +1743,7 @@
         ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: t, filter: f }, function () { onStock(); });
       });
       ch.on('postgres_changes', { event: '*', schema: 'public', table: 'tada_catalogo', filter: f }, function () { onCatalogo(); });
+      if (onReglas) ch.on('postgres_changes', { event: '*', schema: 'public', table: 'tada_reglas', filter: f }, function () { onReglas(); });
       _rt.actCanal = ch.subscribe(function (status) {
         if (onEstado) onEstado(status === 'SUBSCRIBED');
         if (status !== 'SUBSCRIBED') return;

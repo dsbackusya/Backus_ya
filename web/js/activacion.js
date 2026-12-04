@@ -6,7 +6,7 @@
    · Se mide en packs disponibles: packs = stock del SKU / unidades que pide el código (factor de Bees).
    · Mínimo de packs por categoría (cervezas 4, el resto 1), editable.
    · Regalos y accesorios se deciden a mano: se pueden ignorar, o agregar/cambiar componentes de cada código.
-   Lo que se carga y se edita queda guardado en este navegador, por sede.
+   Las reglas (mínimos, modos, forzados, ediciones) se guardan en el servidor por sede y las comparten todas las PCs; la alarma y el historial quedan en cada navegador.
    ══════════════════════════════════════════════════════════════ */
 var ACT_LISTA_FECHA='02/12/2026';   // fecha en que se extrajo la lista que viene incluida en la app (data/tada_inventario.json)
 var ACT={ reglasAbierto:false, pop:false, fcat:'', fmarca:'', catAbierto:false, sel:{}, recien:{}, incl:false, tada:null, ts:0, bees:[], stk:{}, cats:[], ov:{}, umbral:{}, alarmas:[], sonido:true, cfg:{ sonido:true, voz:true, notif:false, insistir:true, previo:true }, hist:[], umbralU:{}, modo:{}, modoSku:{}, minSku:{}, frio:{}, forzar:{}, catProd:{}, pq:{}, ign:false, filtro:'todos', q:'', max:120, ev:[], edit:null };
@@ -16,7 +16,44 @@ var ACT_REGALO=/gratis|regalo|vasos?\b|shaker|dados|cooler|bolso|polo\b|abanico|
 function _actSede(){ var e=document.getElementById('sb-sede'); return ((e&&e.textContent)||'sede').trim(); }
 function _actKey(k){ return 'tada_act_'+_actSede()+'_'+k; }
 function _actLeer(k,def){ try{ var v=localStorage.getItem(_actKey(k)); return v?JSON.parse(v):def; }catch(e){ return def; } }
-function _actGuardar(k,v){ try{ localStorage.setItem(_actKey(k),JSON.stringify(v)); return true; }catch(e){ return false; } }
+function _actGuardarLocal(k,v){ try{ localStorage.setItem(_actKey(k),JSON.stringify(v)); return true; }catch(e){ return false; } }
+/* las reglas se comparten entre todas las PCs de la sede (tabla tada_reglas); lo personal (alarma, historial) sigue en este navegador */
+var ACT_COMP=['ov','umbral','umbralu','modo','modosku','minsku','frio','forzar','ign'];
+function _actGuardar(k,v){
+  var ok=_actGuardarLocal(k,v);
+  if(ACT_COMP.indexOf(k)>=0) _actSubir(k,v);
+  return ok;
+}
+function _actSubir(k,v,ya){
+  var T=ACT._subT||(ACT._subT={}); clearTimeout(T[k]);
+  var go=function(){ if(!S||!S.token) return; ACT._subiendo=(ACT._subiendo||0)+1;
+    google.script.run.withSuccessHandler(function(r){ ACT._subiendo--; if(!r||!r.ok) showToast('Las reglas se guardaron solo en este navegador (sin conexión con el servidor).','err'); })
+      .withFailureHandler(function(){ ACT._subiendo--; showToast('Las reglas se guardaron solo en este navegador (sin conexión con el servidor).','err'); }).guardarTadaRegla(S.token,k,v); };
+  if(ya) go(); else T[k]=setTimeout(go,400);
+}
+/* iguala este navegador con el servidor; devuelve true si cambió algo. Si el servidor aún no tiene reglas de la sede, esta PC publica las suyas */
+function _actAplicarReglas(rg){
+  if(!rg||!rg.ok) return false;
+  var s=rg.reglas||{}, cambio=false;
+  if(!Object.keys(s).length){ ACT_COMP.forEach(function(k){ var v=_actLeer(k,null); if(v!==null) _actSubir(k,v,true); }); return false; }
+  ACT_COMP.forEach(function(k){
+    var vac=(k==='ign')?false:{}, sv=s[k]!==undefined?s[k]:vac, lv=_actLeer(k,null); if(lv===null) lv=vac;
+    if(JSON.stringify(sv)!==JSON.stringify(lv)){ _actGuardarLocal(k,sv); cambio=true; }
+  });
+  return cambio;
+}
+function _actCargarReglas(){
+  ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.modoSku=_actLeer('modosku',{})||{}; ACT.minSku=_actLeer('minsku',{})||{}; ACT.frio=_actLeer('frio',{})||{}; ACT.forzar=_actLeer('forzar',{})||{}; ACT.ign=!!_actLeer('ign',false);
+}
+/* otra PC cambió las reglas: se traen y se redibuja */
+function _actReglasVivo(){
+  if(!S||!S.token||ACT._subiendo||!ACT.tada) return;
+  google.script.run.withSuccessHandler(function(r){
+    if(ACT._subiendo||!_actAplicarReglas(r)) return;
+    _actCargarReglas(); _actCalcular();
+    if(_actEnPag()){ if(_actOcupado()){ ACT._pendDibujo=true; } else { renderActivacion(); showToast('Las reglas se actualizaron desde otra PC.','ok'); } }
+  }).withFailureHandler(function(){}).getTadaReglas(S.token);
+}
 
 /* ── normalización de nombres ── */
 var _ACT_NC=new Map();   // memoria de normalizaciones: los mismos textos se normalizan miles de veces en cada recálculo
@@ -155,7 +192,7 @@ function actVigilarIniciar(){
 /* ── carga de datos ── */
 function loadActivacion(silent){
   if(!S||!S.token){ if(silent) return; errBox('activacion-root','Sin sesión activa. Recarga la página.','activacion'); PAGE_LOADING['activacion']=false; return; }
-  var t=(REQ_TOKEN.activacion=(REQ_TOKEN.activacion||0)+1), res={ st:null, bb:null, tc:null }, falta=3;
+  var t=(REQ_TOKEN.activacion=(REQ_TOKEN.activacion||0)+1), res={ st:null, bb:null, tc:null, rg:null }, falta=4;
   var listo=function(){
     if(--falta>0||t!==REQ_TOKEN.activacion) return;
     if(!silent) PAGE_LOADING['activacion']=false;
@@ -167,7 +204,7 @@ function loadActivacion(silent){
     ACT.bees=res.bb.data||[]; _actIndexar();
     ACT.tada=null; ACT.ts=0; ACT.fechaDb='';
     if(res.tc&&res.tc.ok&&res.tc.filas.length){ ACT.tada=res.tc.filas; ACT.fechaDb=res.tc.fecha||''; }
-    ACT.ov=_actLeer('ov',{})||{}; ACT.umbral=_actLeer('umbral',{})||{}; ACT.umbralU=_actLeer('umbralu',{})||{}; ACT.modo=_actLeer('modo',{})||{}; ACT.modoSku=_actLeer('modosku',{})||{}; ACT.minSku=_actLeer('minsku',{})||{}; ACT.frio=_actLeer('frio',{})||{}; ACT.forzar=_actLeer('forzar',{})||{}; _actCfgCargar(); ACT.ign=!!_actLeer('ign',false);
+    _actAplicarReglas(res.rg); _actCargarReglas(); _actCfgCargar();
     ACT.max=120; ACT.incl=false;
     if(!ACT.tada){   // sin lista propia: se usa la que viene incluida en la app
       fetch('data/tada_inventario.json').then(function(r){ if(!r.ok) throw new Error('sin lista'); return r.json(); })
@@ -181,6 +218,7 @@ function loadActivacion(silent){
   google.script.run.withSuccessHandler(function(r){ res.st=r; listo(); }).withFailureHandler(function(e){ res.st={ ok:false, error:e.message }; listo(); }).getStock(S.token);
   google.script.run.withSuccessHandler(function(r){ res.bb=r; listo(); }).withFailureHandler(function(e){ res.bb={ ok:false, error:e.message }; listo(); }).getMaestroMBEES(S.token);
   google.script.run.withSuccessHandler(function(r){ res.tc=r; listo(); }).withFailureHandler(function(){ res.tc=null; listo(); }).getTadaCatalogo(S.token);   // si falla, se usa la lista incluida
+  google.script.run.withSuccessHandler(function(r){ res.rg=r; listo(); }).withFailureHandler(function(){ res.rg=null; listo(); }).getTadaReglas(S.token);   // si falla, se usan las guardadas en este navegador
 }
 function _actArmarEv(r){
   var v=_actEvaluar(r), cs={}, ms={};
@@ -914,7 +952,7 @@ function _actSyncRun(){
   if(p.stock) google.script.run.withSuccessHandler(function(r){ res.st=r; fin(); }).withFailureHandler(function(){ fin(); }).getStock(S.token);
 }
 function _actVivoIniciar(){
-  try{ if(window.TadaRealtime&&TadaRealtime.activacion) TadaRealtime.activacion(function(){ _actSync('stock'); },function(){ if(_actEnPag()) _actSync('cat'); },function(ok){ ACT.vivo=!!ok; _actVivoUi(); },function(){ _actSync(_actEnPag()?'todo':'stock'); }); }catch(e){}
+  try{ if(window.TadaRealtime&&TadaRealtime.activacion) TadaRealtime.activacion(function(){ _actSync('stock'); },function(){ if(_actEnPag()) _actSync('cat'); },function(ok){ ACT.vivo=!!ok; _actVivoUi(); },function(){ _actSync(_actEnPag()?'todo':'stock'); _actReglasVivo(); },_actReglasVivo); }catch(e){}
   if(ACT._vivoOn) return; ACT._vivoOn=true;
   var n=0, nb=0;
   setInterval(function(){
